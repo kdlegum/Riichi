@@ -6,7 +6,7 @@ export type Tile = "1m" | "2m" | "3m" | "4m" | "5m" | "5mr" | "6m" | "7m" | "8m"
   "F" | // green dragon
   "C";  // red dragon
 
-const HONORS: Tile[] = ["E", "S", "W", "N", "P", "F", "C"] as const;
+const HONORS: readonly Tile[] = ["E", "S", "W", "N", "P", "F", "C"];
 
 export function allTiles(): Tile[] {
     const nonRedNumbers: Tile[] = [
