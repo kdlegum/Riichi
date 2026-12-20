@@ -1,0 +1,20 @@
+{
+  "name": "riichi",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A lightweight riichi mahjong game, built step by step as a learning project.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "vitest",
+    "test:once": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
