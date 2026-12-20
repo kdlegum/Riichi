@@ -1,0 +1,36 @@
+export type Tile = "1m" | "2m" | "3m" | "4m" | "5m" | "5mr" | "6m" | "7m" | "8m" | "9m" |
+  "1p" | "2p" | "3p" | "4p" | "5p" | "5pr" | "6p" | "7p" | "8p" | "9p" |
+  "1s" | "2s" | "3s" | "4s" | "5s" | "5sr" | "6s" | "7s" | "8s" | "9s" |
+  "E" | "S" | "W" | "N" |
+  "P" | // white dragon
+  "F" | // green dragon
+  "C";  // red dragon
+
+export function allTiles(): Tile[] {
+    const nonReds: Tile[] = [
+        "1m", "2m", "3m", "4m", "6m", "7m", "8m", "9m",
+        "1p", "2p", "3p", "4p", "6p", "7p", "8p", "9p",
+        "1s", "2s", "3s", "4s", "6s", "7s", "8s", "9s",
+        "E", "S", "W", "N",
+        "P",
+        "F",
+        "C"
+    ];
+
+    const redTiles: Tile[] = ["5m", "5m", "5m", "5mr", "5p", "5p", "5p", "5pr", "5s", "5s", "5s", "5sr"];
+
+    return nonReds.concat(nonReds).concat(nonReds).concat(nonReds).concat(redTiles);
+    
+}
+
+export function isHonor(tile: Tile): boolean {
+    return ["E", "S", "W", "N", "P", "F", "C"].includes(tile);
+}
+
+export function isRed(tile: Tile): boolean {
+    return ["5mr", "5pr", "5sr"].includes(tile);
+}
+
+export function isTerminal(tile: Tile): boolean {
+    return ["1m", "9m", "1p", "9p", "1s", "9s"].includes(tile);
+}
