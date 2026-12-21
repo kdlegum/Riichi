@@ -3,7 +3,7 @@ import { type Tile, getSuit, YAOCHUUHAI } from "./tiles.js";
 // Turns a hand into 34 counts, one per kind of tile:
 // 0-8 are 1m-9m, 9-17 are 1p-9p, 18-26 are 1s-9s, 27-33 are E S W N P F C.
 // A red five counts as a plain five.
-function countTiles(hand: readonly Tile[]): number[] {
+export function countTiles(hand: readonly Tile[]): number[] {
     const counts: number[] = new Array(34).fill(0);
     for (const tile of hand) {
         counts[tileToIndex(tile)]!++;
@@ -49,7 +49,7 @@ export function isThirteenOrphans(hand: readonly Tile[]): boolean {
     return hasPair;
 }
 
-function tileToIndex(tile: Tile): number {
+export function tileToIndex(tile: Tile): number {
     const suit = getSuit(tile);
     if (suit === "honor") {
         switch (tile) {
