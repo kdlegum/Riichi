@@ -67,11 +67,20 @@ describe("sevenPairsShanten", () => {
     expect(sevenPairsShanten(h("147m 258p 369s ESWN"))).toBe(6);
   });
 
-  it("counts four of a kind as only one pair", () => {
+  it("counts four of a kind as only one pair, dependent on quadChiitoiAllowed", () => {
     // Pairs: 11m (the four 1m count once), 22p, 33p, 55s, 77s = 5 pairs,
     // but only 6 different kinds in the hand. You need 7 kinds, so this is
     // 2-shanten, not 1-shanten.
     expect(sevenPairsShanten(h("1111m 2233p 5577s E"))).toBe(2);
+    expect(sevenPairsShanten(h("1111m 2233p 5577s E"), true)).toBe(0);
+  });
+
+  it("counts a four of a kind as two pairs when quadChiitoiAllowed is true", () => {
+    expect(sevenPairsShanten(h("111133m 5577p 99s EE"), true)).toBe(-1);
+  });
+
+  it("counts a four of a kind as only one pair when quadChiitoiAllowed is false", () => {
+    expect(sevenPairsShanten(h("111133m 5577p 99s EE"), false)).toBe(1);
   });
 
   it("treats a red five as a plain five", () => {
