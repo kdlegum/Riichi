@@ -27,8 +27,9 @@ describe("isSevenPairs", () => {
     expect(isSevenPairs(h("1133m 50p 77p 99s EENN"))).toBe(true);
   });
 
-  it("does not count four of a kind as two pairs (Mahjong Soul rule)", () => {
-    expect(isSevenPairs(h("111133m 5577p 99s EE"))).toBe(false);
+  it("does not count four of a kind as two pairs if quadChiitoiAllowed is false and does otherwise", () => {
+    expect(isSevenPairs(h("111133m 5577p 99s EE"), false)).toBe(false);
+    expect(isSevenPairs(h("111133m 5577p 99s EE"), true)).toBe(true);
   });
 
   it("rejects six pairs and two odd tiles", () => {

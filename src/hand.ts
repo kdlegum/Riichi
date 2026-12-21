@@ -1,4 +1,4 @@
-import { type Tile, getSuit, isRed } from "./tiles.js";
+import { type Tile, getSuit, isRed, HONORS } from "./tiles.js";
 
 function tileValueForSort(tile: Tile): number {
     if (getSuit(tile) === "m") {
@@ -75,4 +75,40 @@ export function formatHand(hand: readonly Tile[]): string {
     }
     result += suits["honor"];
     return result.trim();
+}
+
+export function parseHand(handString: string): Tile[] {
+    const hand: Tile[] = [];
+    let currentNumbers: string[] = [];
+
+    for (const char of handString) {
+        if (char === " ") { continue; }
+        if (char === "m" || char === "p" || char === "s") {
+            // All stored numbers are for this suit
+            for (const number of currentNumbers) {
+                if (number === "0") {
+                    hand.push(`5${char}r` as Tile);
+                } else {
+                    hand.push(`${number}${char}` as Tile);
+                }
+            }
+            currentNumbers = [];
+        } else {
+            if (HONORS.includes(char as Tile)) {
+                hand.push(char as Tile);
+            } else if (/[0-9]/.test(char)) {
+                currentNumbers.push(char);
+            } else {
+                throw new Error(`Invalid character in hand string: ${char}`);
+            }
+        }
+
+    }
+
+    if (currentNumbers.length > 0) {
+        throw new Error(`Numbers without a suit at the end of hand string: ${currentNumbers.join("")}`);
+    }
+
+    return hand;
+
 }
