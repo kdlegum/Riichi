@@ -1,4 +1,4 @@
-import { type Tile, getSuit } from "./tiles.js";
+import { type Tile, getSuit, isRed } from "./tiles.js";
 
 function tileValueForSort(tile: Tile): number {
     if (getSuit(tile) === "m") {
@@ -60,7 +60,7 @@ export function formatHand(hand: readonly Tile[]): string {
         if (suit === "honor") {
             suits[suit] += tile;
         } else {
-            if (tile[0] === "5" && tile[1] === suit && tile.length === 3) {
+            if (isRed(tile)) {
                 suits[suit] += "0";
             } else {
                 suits[suit] += tile[0]!;
