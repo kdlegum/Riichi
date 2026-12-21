@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { formatHand, sortHand } from "./hand.js";
 import type { Tile } from "./tiles.js";
+import { getSuit } from "./tiles.js";
 
 describe("sortHand", () => {
   it("puts man, then pin, then sou, then honours", () => {

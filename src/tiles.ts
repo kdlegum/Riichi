@@ -34,3 +34,16 @@ export function isRed(tile: Tile): boolean {
 export function isTerminal(tile: Tile): boolean {
     return ["1m", "9m", "1p", "9p", "1s", "9s"].includes(tile);
 }
+
+export function getSuit(tile: Tile): "m" | "p" | "s" | "honor" {
+    switch (tile[1]) {
+        case "m":
+            return "m";
+        case "p":
+            return "p";
+        case "s":
+            return "s";
+        default:
+            return "honor";
+    }
+}

@@ -1,7 +1,7 @@
 // These tests describe what src/tiles.ts should do. They are the "spec".
 // They will fail (red) until tiles.ts exists and works. Your job: make them pass (green).
 import { describe, expect, it } from "vitest";
-import { allTiles, isHonor, isRed, isTerminal, type Tile } from "./tiles.js";
+import { allTiles, getSuit, isHonor, isRed, isTerminal, type Tile } from "./tiles.js";
 
 // How many times does `tile` appear in `tiles`?
 function count(tiles: Tile[], tile: Tile): number {
@@ -77,5 +77,18 @@ describe("isTerminal", () => {
     expect(isTerminal("9s")).toBe(true);
     expect(isTerminal("5mr")).toBe(false);
     expect(isTerminal("E")).toBe(false);
+  });
+});
+
+describe("getSuit", () => {
+  it("returns the suit for number tiles", () => {
+    expect(getSuit("1m")).toBe("m");
+    expect(getSuit("9p")).toBe("p");
+    expect(getSuit("5s")).toBe("s");
+  });
+
+  it("returns 'honor' for honor tiles", () => {
+    expect(getSuit("E")).toBe("honor");
+    expect(getSuit("P")).toBe("honor");
   });
 });
