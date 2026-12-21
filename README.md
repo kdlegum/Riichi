@@ -22,7 +22,6 @@ npm test         # run the tests, and re-run them whenever a file changes
 | `.gitignore` | Files Git should never save, like `node_modules/` (downloaded tools, easy to re-download). |
 | `.vscode/extensions.json` | Suggests the Vitest extension, which shows tests in VS Code's sidebar. |
 | `src/` | The code. Each `thing.ts` gets a `thing.test.ts` next to it. |
-| `docs/` | My own notes, one per step, on what I learned. |
 
 ## Commands
 

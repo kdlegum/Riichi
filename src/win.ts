@@ -1,35 +1,27 @@
-import { type Tile, getSuit, isRed, HONORS, YAOCHUUHAI } from "./tiles.js";
+import { type Tile, getSuit, YAOCHUUHAI } from "./tiles.js";
 
-function redFiveAsFive(hand: readonly Tile[]): Tile[] {
-    return hand.map(tile => tile.slice(0, 2) as Tile);
-} 
+// Turns a hand into 34 counts, one per kind of tile:
+// 0-8 are 1m-9m, 9-17 are 1p-9p, 18-26 are 1s-9s, 27-33 are E S W N P F C.
+// A red five counts as a plain five.
+function countTiles(hand: readonly Tile[]): number[] {
+    const counts: number[] = new Array(34).fill(0);
+    for (const tile of hand) {
+        counts[tileToIndex(tile)]!++;
+    }
+    return counts;
+}
 
-export function isSevenPairs(hand: readonly Tile[], quadChiitoiAllowed: boolean=false): boolean {
-    let normalisedHand = redFiveAsFive(hand);
-    console.log(normalisedHand);
-    if (normalisedHand.length !== 14) {
+export function isSevenPairs(hand: readonly Tile[], quadChiitoiAllowed: boolean = false): boolean {
+    if (hand.length !== 14) {
         return false;
     }
-    const tileCounts: Record<string, number> = {};
-    for (const tile of normalisedHand) {
-        if (tileCounts[tile]) {
-            tileCounts[tile]++;
-        } else {
-            tileCounts[tile] = 1;
-        }
-        
-    }
     let pairCount = 0;
-    for (const tile in tileCounts) {
-        if (tileCounts[tile] === 2) {
+    for (const count of countTiles(hand)) {
+        if (count === 2) {
             pairCount++;
-        } else if (tileCounts[tile] === 4) {
-            if (quadChiitoiAllowed) {
-                pairCount += 2;
-            } else {
-                return false;
-            }
-        } else {
+        } else if (count === 4 && quadChiitoiAllowed) {
+            pairCount += 2;
+        } else if (count !== 0) {
             return false;
         }
     }
@@ -40,30 +32,21 @@ export function isThirteenOrphans(hand: readonly Tile[]): boolean {
     if (hand.length !== 14) {
         return false;
     }
-    const tileCounts: Record<string, number> = {};
-    for (const tile of hand) {
-        if (tileCounts[tile]) {
-            tileCounts[tile]++;
-        } else {
-            tileCounts[tile] = 1;
-        }
-    }
+    const counts = countTiles(hand);
     let hasPair = false;
     for (const tile of YAOCHUUHAI) {
-        if (!tileCounts[tile]) {
+        const count = counts[tileToIndex(tile)]!;
+        if (count === 0 || count > 2) {
             return false;
         }
-        if (tileCounts[tile] > 2) {
-            return false;
-        }
-        if (tileCounts[tile] === 2) {
+        if (count === 2) {
             if (hasPair) {
                 return false;
             }
             hasPair = true;
         }
     }
-    return hasPair ? true : false;
+    return hasPair;
 }
 
 function tileToIndex(tile: Tile): number {
@@ -93,11 +76,7 @@ export function isStandardWin(hand: readonly Tile[]): boolean {
     if (hand.length !== 14) {
         return false;
     }
-    const tileArray: number[] = new Array(34).fill(0);
-    for (const tile of hand) {
-        const index = tileToIndex(tile);
-        tileArray[index]!++;
-    }
+    const tileArray = countTiles(hand);
 
     // Check for a pair and then check if the rest can form valid sets
     for (let i = 0; i < 34; i++) {

@@ -92,6 +92,7 @@ describe("parseHand", () => {
   it("throws if numbers have no suit letter after them", () => {
     expect(() => parseHand("123")).toThrow();
     expect(() => parseHand("12E")).toThrow();
+    expect(() => parseHand("12E3m")).toThrow();
   });
 
   it("throws on a letter that is not a suit or an honour", () => {

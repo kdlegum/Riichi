@@ -95,6 +95,9 @@ export function parseHand(handString: string): Tile[] {
             currentNumbers = [];
         } else {
             if (HONORS.includes(char as Tile)) {
+                if (currentNumbers.length > 0) {
+                    throw new Error(`Numbers without a suit before ${char}: ${currentNumbers.join("")}`);
+                }
                 hand.push(char as Tile);
             } else if (/[0-9]/.test(char)) {
                 currentNumbers.push(char);

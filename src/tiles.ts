@@ -18,7 +18,7 @@ export const CHUNCHANPAI: readonly Tile[] = [
     "2m", "3m", "4m", "5m", "6m", "7m", "8m",
     "2p", "3p", "4p", "5p", "6p", "7p", "8p",
     "2s", "3s", "4s", "5s", "6s", "7s", "8s"
-]
+];
 
 export function allTiles(): Tile[] {
     const nonRedNumbers: Tile[] = [
