@@ -6,7 +6,19 @@ export type Tile = "1m" | "2m" | "3m" | "4m" | "5m" | "5mr" | "6m" | "7m" | "8m"
   "F" | // green dragon
   "C";  // red dragon
 
-const HONORS: readonly Tile[] = ["E", "S", "W", "N", "P", "F", "C"];
+export const HONORS: readonly Tile[] = ["E", "S", "W", "N", "P", "F", "C"];
+
+export const YAOCHUUHAI: readonly Tile[] = [
+  "1m", "9m", "1p", "9p", "1s", "9s",
+  "E", "S", "W", "N",
+  "P", "F", "C"
+];
+
+export const CHUNCHANPAI: readonly Tile[] = [
+    "2m", "3m", "4m", "5m", "6m", "7m", "8m",
+    "2p", "3p", "4p", "5p", "6p", "7p", "8p",
+    "2s", "3s", "4s", "5s", "6s", "7s", "8s"
+];
 
 export function allTiles(): Tile[] {
     const nonRedNumbers: Tile[] = [

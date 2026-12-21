@@ -1,6 +1,6 @@
 // Spec for src/hand.ts. Your job: make these pass.
 import { describe, expect, it } from "vitest";
-import { formatHand, sortHand } from "./hand.js";
+import { formatHand, parseHand, sortHand } from "./hand.js";
 import type { Tile } from "./tiles.js";
 
 describe("sortHand", () => {
@@ -53,5 +53,49 @@ describe("formatHand", () => {
 
   it("gives an empty string for an empty hand", () => {
     expect(formatHand([])).toBe("");
+  });
+});
+
+describe("parseHand", () => {
+  // The opposite of formatHand: turn the short way of writing a hand back
+  // into tiles. This makes the win-detection tests much easier to read.
+  it("reads number tiles with the suit letter at the end", () => {
+    expect(parseHand("123m")).toEqual(["1m", "2m", "3m"]);
+  });
+
+  it("reads several suit groups, with or without spaces", () => {
+    expect(parseHand("12m 3p")).toEqual(["1m", "2m", "3p"]);
+    expect(parseHand("12m3p")).toEqual(["1m", "2m", "3p"]);
+  });
+
+  it("reads 0 as a red five", () => {
+    expect(parseHand("406s")).toEqual(["4s", "5sr", "6s"]);
+  });
+
+  it("reads honours as their letters", () => {
+    expect(parseHand("EESC")).toEqual(["E", "E", "S", "C"]);
+  });
+
+  it("keeps the tiles in the order they were written", () => {
+    expect(parseHand("31m E 2m")).toEqual(["3m", "1m", "E", "2m"]);
+  });
+
+  it("gives an empty hand for an empty string", () => {
+    expect(parseHand("")).toEqual([]);
+  });
+
+  it("undoes formatHand", () => {
+    const text = "123m 50789p 234s NN";
+    expect(formatHand(parseHand(text))).toBe(text);
+  });
+
+  it("throws if numbers have no suit letter after them", () => {
+    expect(() => parseHand("123")).toThrow();
+    expect(() => parseHand("12E")).toThrow();
+    expect(() => parseHand("12E3m")).toThrow();
+  });
+
+  it("throws on a letter that is not a suit or an honour", () => {
+    expect(() => parseHand("12x")).toThrow();
   });
 });
