@@ -272,7 +272,8 @@ describe("ukeire", () => {
 describe("discardOptions", () => {
   // Returns one option per different tile in the hand (a red five is a
   // different option from a plain five, because it's worth more).
-  // Sorted best first: lowest shanten, then most ukeire, then sortHand order.
+  // Sorted best first: lowest shanten, then most ukeire, then a plain five
+  // before a red five (keep the red one), then sortHand order.
 
   it("puts the useless tile first", () => {
     const options = discardOptions(h("1245m 456p 789s 111s 9p"));
@@ -306,6 +307,17 @@ describe("discardOptions", () => {
     const discards = options.map((o) => o.discard);
     expect(discards).toContain("5s");
     expect(discards).toContain("5sr");
+  });
+
+  it("throws the plain five before the red five when they tie", () => {
+    const discards = discardOptions(h("1245m 456p 789s 50s 9p E")).map((o) => o.discard);
+    expect(discards.indexOf("5s")).toBeLessThan(discards.indexOf("5sr"));
+  });
+
+  it("breaks other ties in sortHand order", () => {
+    // E, N and C are all equally useless here.
+    const options = discardOptions(h("123m 456p 789s 11s ENC"));
+    expect(options.slice(0, 3).map((o) => o.discard)).toEqual(["E", "N", "C"]);
   });
 
   it("only takes 14 tiles", () => {

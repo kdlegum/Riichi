@@ -1,5 +1,5 @@
 import { countTiles, tileToIndex } from "./win.js";
-import { allTiles, isRed, type Tile, YAOCHUUHAI } from "./tiles.js";
+import { isRed, type Tile, TILE_KINDS, YAOCHUUHAI } from "./tiles.js";
 import { sortHand } from "./hand.js";
 
 export type Ukeire = {
@@ -133,12 +133,8 @@ export function ukeire(hand: readonly Tile[], quadChiitoiAllowed: boolean = fals
     const currentShanten = shanten(hand, quadChiitoiAllowed);
     const counts = countTiles(hand);
     const tiles: Tile[] = [];
-    const kinds = sortHand(Array.from(new Set(allTiles().map(tile =>
-        isRed(tile) ? `${tile[0]}${tile[1]}` as Tile : tile
-    ))));
-
     let count = 0;
-    for (const tile of kinds) {
+    for (const tile of TILE_KINDS) {
         const held = counts[tileToIndex(tile)]!;
         if (held < 4) {
             const newHand = [...hand, tile];
@@ -153,13 +149,16 @@ export function ukeire(hand: readonly Tile[], quadChiitoiAllowed: boolean = fals
 
 export function discardOptions(hand: readonly Tile[], quadChiitoiAllowed: boolean = false): DiscardOption[] {
     // Each entry says what the shanten would be if you discarded that tile and how many such tiles there are.
-    // Then, sort by lowest shanten, then highest count, then give red fives priority, then by sortHand.
+    // Then, sort by lowest shanten, then highest count, then plain fives before red fives
+    // (keep the red one, it's worth more), then by sortHand.
     if (hand.length !== 14) {
         throw new Error("Hand has incorrect number of tiles");
     }
     const seenTiles = new Set<Tile>();
     const options: DiscardOption[] = [];
-    for (const tile of hand) {
+    // Going through the hand in sortHand order means ties stay in that order,
+    // because sort() keeps tied items where they were.
+    for (const tile of sortHand(hand)) {
         if (!seenTiles.has(tile)) {
             seenTiles.add(tile);
             const index = hand.indexOf(tile);
@@ -181,14 +180,12 @@ export function discardOptions(hand: readonly Tile[], quadChiitoiAllowed: boolea
             return b.ukeire.count - a.ukeire.count;
         }
         if (isRed(a.discard) && !isRed(b.discard)) {
-            return -1;
-        }
-        if (!isRed(a.discard) && isRed(b.discard)) {
             return 1;
         }
-        const sortedA = sortHand([a.discard])[0]!;
-        const sortedB = sortHand([b.discard])[0]!;
-        return sortedA.localeCompare(sortedB);
+        if (!isRed(a.discard) && isRed(b.discard)) {
+            return -1;
+        }
+        return 0;
     });
     return options;
 }

@@ -20,6 +20,14 @@ export const CHUNCHANPAI: readonly Tile[] = [
     "2s", "3s", "4s", "5s", "6s", "7s", "8s"
 ];
 
+// One of each of the 34 kinds of tile (no red fives), in sortHand order.
+export const TILE_KINDS: readonly Tile[] = [
+    "1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m", "9m",
+    "1p", "2p", "3p", "4p", "5p", "6p", "7p", "8p", "9p",
+    "1s", "2s", "3s", "4s", "5s", "6s", "7s", "8s", "9s",
+    "E", "S", "W", "N", "P", "F", "C",
+];
+
 export function allTiles(): Tile[] {
     const nonRedNumbers: Tile[] = [
         "1m", "2m", "3m", "4m", "6m", "7m", "8m", "9m",
