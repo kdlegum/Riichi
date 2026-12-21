@@ -1,4 +1,4 @@
-import { allTiles, Tile } from "./tiles.js";
+import { allTiles, type Tile } from "./tiles.js";
 import { shuffle } from "./shuffle.js";
 import { createRng } from "./rng.js";
 

@@ -1,4 +1,4 @@
-import { Rng } from "./rng.js";
+import type { Rng } from "./rng.js";
 
 export function shuffle<T>(items: readonly T[], rng: Rng): T[] {
     const newItems = items.slice();

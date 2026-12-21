@@ -29,3 +29,4 @@ npm test         # run the tests, and re-run them whenever a file changes
 - `npm test`: run the tests in watch mode (stop with Ctrl+C).
 - `npm run test:once`: run the tests once and exit.
 - `npm run typecheck`: ask TypeScript to check every file for type errors.
+- `npm run deal`: deal a random round and print the four hands (add `-- 42` to pick the seed).
