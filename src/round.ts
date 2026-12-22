@@ -14,7 +14,7 @@ export type RoundState = {
     result: RoundResult | null;
 }
 
-type RoundResult = { type: "tsumo", winner: number } | { type: "exhaustiveDraw" };
+export type RoundResult = { type: "tsumo", winner: number } | { type: "exhaustiveDraw" };
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -69,24 +69,15 @@ export function applyAction(state: RoundState, action: Action): RoundState {
 
         const hand = state.hands[state.turn]!;
         const newHand = removeOneTile(hand, action.tile);
-        if (state.liveWall.length === 0) {
-            return {
-                ...state,
-                phase: "over",
-                discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
-                hands: state.hands.with(state.turn, newHand),
-                result: { type: "exhaustiveDraw" },
-            };
-        }
-        else { 
-            return {
+        const afterDiscard = {
             ...state,
-            turn: (state.turn + 1) % 4,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
-            phase: "draw",
-            } 
         };
+        if (state.liveWall.length === 0) {
+            return { ...afterDiscard, phase: "over", result: { type: "exhaustiveDraw" } };
+        }
+        return { ...afterDiscard, turn: (state.turn + 1) % 4, phase: "draw" };
     }
     if (action.type === "tsumo") {
 

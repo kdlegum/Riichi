@@ -1,5 +1,5 @@
 import type { Action, RoundState } from "./round.js";
-import { createRng, type Rng } from "./rng.js"
+import type { Rng } from "./rng.js"
 import { applyAction, legalActions, startRound } from "./round.js"
 
 
@@ -14,9 +14,8 @@ export function randomBot(rng: Rng): Bot {
 
 export function playRound(seed: number, bot: Bot) {
     const actionLog: Action[] = [];
-    const rng = createRng(seed);
-    var roundState = startRound(seed);
-    while (!(roundState["phase"] === "over")) {
+    let roundState = startRound(seed);
+    while (roundState.phase !== "over") {
         const availableActions = legalActions(roundState);
         const action = bot(availableActions);
         actionLog.push(action);
@@ -26,8 +25,7 @@ export function playRound(seed: number, bot: Bot) {
 }
 
 export function replay(seed: number, log: Action[]): RoundState {
-    const rng = createRng(seed);
-    var roundState = startRound(seed);
+    let roundState = startRound(seed);
     for (const action of log) {
         roundState = applyAction(roundState, action);
     }
