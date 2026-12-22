@@ -3,7 +3,7 @@ import { isHonor, isRed, TILE_KINDS, type Tile } from "./tiles.js";
 import { getSuitFromIndex, indexToTile, tileToIndex } from "./win.js";
 
 export type Meld = | {
-    type: "pon" | "chi",
+    type: "pon" | "chi" | "openKan" | "addedKan",
     called: Tile,
     consumed: Tile[],
     from: number
@@ -97,6 +97,13 @@ export function forbiddenDiscards(meld: Meld): Tile[] {
 export function meldTiles(meld: Meld): Tile[] {
     if (meld.type === "closedKan") return meld.consumed;
     return [meld.called, ...meld.consumed];
+}
+
+// every hand tile that fits one of the pons
+export function addedKanOptions(hand: readonly Tile[], melds: readonly Meld[]): Tile[] {
+    return hand.filter((tile) => 
+        melds.some((meld) => meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(tile))
+    );
 }
 
 export function closedKanOptions(hand: readonly Tile[]): Tile[][] {

@@ -2,8 +2,8 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { isWinningHand } from "./win.js";
-import { chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
+import { isWinningHand, tileToIndex } from "./win.js";
+import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 
 export type RoundState = {
     hands: Tile[][]; // Seat 0 is East
@@ -26,7 +26,8 @@ export type Action = { type: "draw" }
                    | { type: "chi", consumed: Tile[] }
                    | { type: "pass" }
                    | { type: "closedKan", consumed: Tile[] }
-                   | { type: "openKan", consumed: Tile[] };
+                   | { type: "openKan", consumed: Tile[] }
+                   | { type: "addedKan", consumed: Tile };
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" ? state.callers[0]! : state.turn;
@@ -214,6 +215,29 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
         }
     }
+    if (action.type === "addedKan") {
+    const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.consumed === action.consumed);
+    if (!isLegal) {
+        throw new Error(`Cannot add ${action.consumed} to a pon`);
+    }
+    const melds = state.melds[state.turn]!.map((meld): Meld => {
+        if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.consumed)) {
+            // return a copy of the meld with type "addedKan"
+            // and action.tile at the end of consumed
+            return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.consumed] };
+        }
+        return meld; // the other melds stay as they are
+    });
+    // return the new state: the tile leaves the hand, the new melds,
+    // and phase "drawAfterKan"
+    const newHand = removeOneTile(state.hands[state.turn]!, action.consumed);
+    return {
+        ...state,
+        melds: state.melds.with(state.turn, melds),
+        hands: state.hands.with(state.turn, newHand),
+        phase: "drawAfterKan"
+    }
+}
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
@@ -231,6 +255,9 @@ export function legalActions(state: RoundState): Action[] {
         if (state.phase === "discard") {
             for (const option of closedKanOptions(hand)) {
                 actions.push({ type: "closedKan", consumed: option });
+            }
+            for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
+                actions.push({ type: "addedKan", consumed: option });
             }
         }
 
