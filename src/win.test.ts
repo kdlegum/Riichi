@@ -7,7 +7,10 @@
 //   3. Thirteen orphans (kokushi): one of each terminal and honour, plus one
 //      extra copy of any of them.
 //
-// For now every hand is closed (no calls), so it is always exactly 14 tiles.
+// Called sets (melds) are already finished, so they aren't part of `hand`. Pass
+// how many there are as meldCount, and the hand is 3 tiles shorter for each:
+// 14 tiles with none, 11 with one, 8 with two, 5 with three, 2 with four.
+//
 // A red five counts as a plain five for the shape of a hand.
 //
 // Suggested order: isSevenPairs, isThirteenOrphans, then isStandardWin
@@ -151,5 +154,35 @@ describe("isWinningHand", () => {
 
   it("rejects a hand that is none of them", () => {
     expect(isWinningHand(h("1245m 456p 789s 111s 9p"))).toBe(false);
+  });
+});
+
+describe("with melds", () => {
+  it("needs one set fewer in the hand for each meld", () => {
+    expect(isStandardWin(h("123m 456p 789s 55p"), 1)).toBe(true);
+    expect(isStandardWin(h("123m 456p 55p"), 2)).toBe(true);
+    expect(isStandardWin(h("123m 55p"), 3)).toBe(true);
+    expect(isStandardWin(h("55p"), 4)).toBe(true);
+  });
+
+  it("still needs the rest of the hand to fit together", () => {
+    expect(isStandardWin(h("124m 55p"), 3)).toBe(false);
+    expect(isStandardWin(h("5p 6p"), 4)).toBe(false);
+  });
+
+  it("rejects a hand of the wrong size for that many melds", () => {
+    expect(isStandardWin(h("123m 55p"))).toBe(false);
+    expect(isStandardWin(h("123m 456p 789s 234m 55p"), 1)).toBe(false);
+  });
+
+  it("works through isWinningHand too", () => {
+    expect(isWinningHand(h("123m 456p 789s 55p"), 1)).toBe(true);
+    expect(isWinningHand(h("123m 456p 789s 55p"))).toBe(false);
+  });
+
+  it("never counts seven pairs or thirteen orphans, which must be closed", () => {
+    expect(isWinningHand(h("1133m 5577p 99s E"), 1)).toBe(false);
+    expect(isWinningHand(h("1133m 5577p 99s EENN"), 1)).toBe(false);
+    expect(isWinningHand(h("19m 19p 19s ESWNPFC 1m"), 1)).toBe(false);
   });
 });

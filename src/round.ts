@@ -3,6 +3,7 @@ import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { isWinningHand } from "./win.js";
+import { chiOptions, forbiddenDiscards, ponOptions, type Meld } from "./calls.js";
 
 export type RoundState = {
     hands: Tile[][]; // Seat 0 is East
@@ -10,15 +11,24 @@ export type RoundState = {
     liveWall: Tile[];
     deadWall: Tile[];
     turn: number;
-    phase: "draw" | "discard" | "over";
+    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall";
     result: RoundResult | null;
+    melds: Meld[][];
+    callers: number[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number } | { type: "exhaustiveDraw" };
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
-                   | { type: "tsumo" };
+                   | { type: "tsumo" }
+                   | { type: "pon", consumed: Tile[] }
+                   | { type: "chi", consumed: Tile[] }
+                   | { type: "pass" };
+
+export function actingSeat(state: RoundState): number {
+    return state.phase === "call" ? state.callers[0]! : state.turn;
+}
 
 export function startRound(seed: number): RoundState {
     const wall = buildWall(seed);
@@ -31,6 +41,8 @@ export function startRound(seed: number): RoundState {
         turn: 0,
         phase: "draw",
         result: null,
+        melds: [[], [], [], []],
+        callers: [],
     };
 }
 
@@ -40,6 +52,12 @@ function removeOneTile(hand: readonly Tile[], tile: Tile): Tile[] {
         throw new Error(`Tile ${tile} not found in hand`);
     }
     return [...hand.slice(0, index), ...hand.slice(index + 1)];
+}
+
+// tiles the current player may not throw (only matters right after a call)
+function forbiddenNow(state: RoundState): Tile[] {
+    if (state.phase !== "discardAfterCall") return [];
+    return forbiddenDiscards(state.melds[state.turn]!.at(-1)!);
 }
 
 export function applyAction(state: RoundState, action: Action): RoundState {
@@ -63,8 +81,12 @@ export function applyAction(state: RoundState, action: Action): RoundState {
     }
     if (action.type === "discard") {
 
-        if (state.phase !== "discard") {
+        if (state.phase !== "discard" && state.phase !== "discardAfterCall") {
             throw new Error(`Cannot discard in phase ${state.phase}`);
+        }
+
+        if (forbiddenNow(state).includes(action.tile)) {
+            throw new Error(`Cannot discard ${action.tile} right after calling`);
         }
 
         const hand = state.hands[state.turn]!;
@@ -77,7 +99,26 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (state.liveWall.length === 0) {
             return { ...afterDiscard, phase: "over", result: { type: "exhaustiveDraw" } };
         }
-        return { ...afterDiscard, turn: (state.turn + 1) % 4, phase: "draw" };
+
+        const next = (state.turn + 1) % 4;
+        const callers: number[] = [];
+
+        for (const offset of [1, 2, 3]) {
+            const seat = (state.turn + offset) % 4;
+            // if this seat can pon action.tile, push it
+            if (ponOptions(state.hands[seat]!, action.tile).length > 0) {
+                callers.push(seat);
+            }
+        }
+        // if `next` can chi action.tile and isn't in callers already, push it
+        if (chiOptions(state.hands[next]!, action.tile).length > 0 && !callers.includes(next)) {
+            callers.push(next);
+        }
+
+        if (callers.length > 0) {
+            return { ...afterDiscard, phase: "call", callers };
+        }
+        return { ...afterDiscard, turn: next, phase: "draw" };
     }
     if (action.type === "tsumo") {
 
@@ -86,13 +127,52 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
 
         const hand = state.hands[state.turn]!;
-        if (!isWinningHand(hand)) {
+        if (!isWinningHand(hand, state.melds[state.turn]!.length)) {
             throw new Error(`Player ${state.turn} cannot declare tsumo with hand ${hand}`);
         }
         return {
             ...state,
             phase: "over",
             result: { type: "tsumo", winner: state.turn },
+        };
+    }
+
+    if (action.type === "pass") {
+        if (state.phase !== "call") {
+            throw new Error(`Cannot pass in phase ${state.phase}`);
+        }
+        const callers = state.callers.slice(1);
+        // someone still in line? same state, with the shorter callers
+        if (callers.length > 0) {
+            return { ...state, callers };
+        } else {
+            // nobody left? the next player after state.turn draws
+            const next = (state.turn + 1) % 4;
+            return { ...state, turn: next, phase: "draw", callers: [] };
+        }
+    }
+    if (action.type === "pon" || action.type === "chi") {
+        const isLegal = legalActions(state).some((a) =>
+            "consumed" in a && a.type === action.type && a.consumed.join() === action.consumed.join());
+        if (!isLegal) {
+            throw new Error(`Cannot ${action.type} with ${action.consumed}`);
+        }
+        const seat = actingSeat(state);
+        const pond = state.discards[state.turn]!;
+        const meld: Meld = { type: action.type, called: pond.at(-1)!, consumed: action.consumed, from: state.turn };
+
+        let hand = state.hands[seat]!;
+        for (const tile of action.consumed) {
+            hand = removeOneTile(hand, tile);
+        }
+        return {
+            ...state,
+            phase: "discardAfterCall",
+            hands: state.hands.with(seat, hand),
+            melds: state.melds.with(seat, [...state.melds[seat]!, meld]),
+            discards: state.discards.with(state.turn, pond.slice(0, -1)),
+            callers: [],
+            turn: seat,
         };
     }
     throw new Error(`Unknown action type: ${(action as any).type}`);
@@ -102,17 +182,35 @@ export function legalActions(state: RoundState): Action[] {
     if (state.phase === "draw") {
         return [{ type: "draw" }];
     }
-    if (state.phase === "discard") {
+    if (state.phase === "discard" || state.phase === "discardAfterCall") {
         const actions: Action[] = [];
         const hand = state.hands[state.turn]!;
-        if (isWinningHand(hand)) {
+        if (state.phase === "discard" && isWinningHand(hand, state.melds[state.turn]!.length)) {
             actions.push({ type: "tsumo" });
         }
+        const forbidden = forbiddenNow(state);
         const tilesSeen: Set<Tile> = new Set();
         for (const tile of hand) {
-            if (!tilesSeen.has(tile)) {
+            if (!tilesSeen.has(tile) && !forbidden.includes(tile)) {
                 tilesSeen.add(tile);
                 actions.push({ type: "discard", tile });
+            }
+        }
+        return actions;
+    }
+    if (state.phase === "call") {
+        const seat = actingSeat(state);
+        const hand = state.hands[seat]!;
+        const tile = state.discards[state.turn]!.at(-1)!; // the tile on offer
+        const actions: Action[] = [{ type: "pass" }];
+        // for each `consumed` in ponOptions(hand, tile), push a pon action
+        for (const consumed of ponOptions(hand, tile)) {
+            actions.push({ type: "pon", consumed });
+        }
+        // the same for chi, but only if seat is the one right after state.turn
+        for (const consumed of chiOptions(hand, tile)) {
+            if ((seat - state.turn + 4) % 4 === 1) {
+                actions.push({ type: "chi", consumed });
             }
         }
         return actions;

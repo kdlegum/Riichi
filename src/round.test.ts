@@ -4,11 +4,14 @@
 //
 //   RoundState = {
 //     hands:    Tile[][]   4 hands, seat 0 is East (the dealer)
+//     melds:    Meld[][]   NEW: 4 lists of called sets, oldest first
 //     discards: Tile[][]   4 discard ponds, oldest tile first
 //     liveWall: Tile[]     tiles left to draw; the next one is liveWall[0]
-//     deadWall: Tile[]     untouched in this step
+//     deadWall: Tile[]     untouched until we add kans
 //     turn:     number     whose turn it is, 0 to 3
-//     phase:    "draw" | "discard" | "over"     what has to happen next
+//     callers:  number[]   NEW: seats still deciding whether to call, first
+//                          in line first. Empty outside the "call" phase.
+//     phase:    "draw" | "discard" | "call" | "discardAfterCall" | "over"
 //     result:   null while playing, then one of
 //                 { type: "tsumo", winner: number }
 //                 { type: "exhaustiveDraw" }      the wall ran out
@@ -19,32 +22,46 @@
 //   Action = { type: "draw" }
 //          | { type: "discard", tile: Tile }
 //          | { type: "tsumo" }
+//          | { type: "pon", consumed: Tile[] }    NEW
+//          | { type: "chi", consumed: Tile[] }    NEW
+//          | { type: "pass" }                     NEW: no thanks
 //
-// That | makes a "discriminated union": check action.type and TypeScript
-// knows which fields exist. After `case "discard":` you can use action.tile.
-//
-// The heart of the engine is one function:
-//
-//   applyAction(state, action) -> the NEXT state
-//
-// It never changes the state you give it; it builds a new one. This pattern
-// is called a REDUCER. The UI, the bots, the server and replays will all go
-// through this one function later.
+// applyAction(state, action) builds the NEXT state and never changes the one
+// you give it.
 //
 // How the phases move:
 //
-//   "draw"    --draw-->     "discard"   same player, now holding 14 tiles
-//   "discard" --discard-->  "draw"      next player (or "over" if no tiles left)
-//   "discard" --tsumo-->    "over"
+//   "draw"             --draw-->      "discard"           same player
+//   "discard"          --tsumo-->     "over"
+//   "discard"          --discard-->   "call"              if somebody can call
+//                                     "draw"              if not: next player
+//                                     "over"              if the wall is empty
+//   "call"             --pon/chi-->   "discardAfterCall"  turn jumps to the caller
+//                      --pass-->      "call"              if someone else can still call
+//                                     "draw"              if not: next player
+//   "discardAfterCall" --discard-->   same three as "discard"
 //
-// Not in this step: ron, riichi, calls, kans, scoring. They come later.
+// During "call", `turn` is still the player who discarded, so the tile on
+// offer is the last one in discards[turn]. The player who has to answer is
+// callers[0].
 //
-// Suggested order: the types, startRound, applyAction for draw, then discard,
-// then tsumo, then legalActions.
+// Who gets priority? Pon beats chi. So the seat that can pon is asked first,
+// and the seat that can chi is only asked if the pon is declined. (Two seats
+// can never both pon the same tile: that would take five copies.)
+//
+// "discardAfterCall" is its own phase because two rules differ from a normal
+// discard: you can't tsumo (you didn't draw), and forbiddenDiscards applies.
+//
+// Not in this step: kans, ron, riichi, scoring. They come later.
+//
+// Suggested order: calls.ts, then the meldCount part of win.ts, then here:
+// the types and startRound, discard -> "call", pass, pon, chi,
+// discardAfterCall, and legalActions last.
 import { describe, expect, it } from "vitest";
 import { deal } from "./deal.js";
 import { parseHand } from "./hand.js";
-import { applyAction, legalActions, startRound, type Action, type RoundState } from "./round.js";
+import type { Meld } from "./calls.js";
+import { actingSeat, applyAction, legalActions, startRound, type Action, type RoundState } from "./round.js";
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 
@@ -61,12 +78,15 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-/** A frozen round where it's East's turn to discard, holding exactly this hand. */
+// 13 tiles that can only pon 1m, 9m, 1p or 9p, and can't chi anything.
+const QUIET = "1199m 1199p 19s SWP";
+
+/** A frozen round where it's East's turn to discard, holding exactly this hand.
+ *  Nobody else can call, unless East throws one of the tiles in QUIET. */
 function eastHolding(hand: string, changes: Partial<RoundState> = {}): RoundState {
-  const start = startRound(SEED);
   return deepFreeze({
-    ...start,
-    hands: [parseHand(hand), ...start.hands.slice(1)],
+    ...startRound(SEED),
+    hands: [hand, QUIET, QUIET, QUIET].map(parseHand),
     phase: "discard" as const,
     ...changes,
   });
@@ -96,6 +116,12 @@ describe("startRound", () => {
     // Watch out: new Array(4).fill([]) puts the SAME array in all four places.
     const { discards } = startRound(SEED);
     expect(new Set(discards).size).toBe(4);
+  });
+
+  it("starts with no melds and nobody waiting to call", () => {
+    const state = startRound(SEED);
+    expect(state.melds).toEqual([[], [], [], []]);
+    expect(state.callers).toEqual([]);
   });
 });
 
@@ -153,11 +179,9 @@ describe("applyAction: discard", () => {
   });
 
   it("goes back to East after North", () => {
-    const start = startRound(SEED);
-    const north = parseHand(NOT_WINNING);
     const state: RoundState = deepFreeze({
-      ...start,
-      hands: [...start.hands.slice(0, 3), north],
+      ...startRound(SEED),
+      hands: [QUIET, QUIET, QUIET, NOT_WINNING].map(parseHand),
       turn: 3,
       phase: "discard",
     });
@@ -181,6 +205,206 @@ describe("applyAction: tsumo", () => {
     expect(after.phase).toBe("over");
     expect(after.result).toEqual({ type: "tsumo", winner: 0 });
   });
+
+  it("counts melds as finished sets", () => {
+    const melds: Meld[] = [
+      { type: "pon", called: "E", consumed: ["E", "E"], from: 2 },
+      { type: "chi", called: "4p", consumed: ["5p", "6p"], from: 3 },
+    ];
+    const after = applyAction(eastHolding("123m 789s 55s", { melds: [melds, [], [], []] }), { type: "tsumo" });
+    expect(after.result).toEqual({ type: "tsumo", winner: 0 });
+  });
+});
+
+// East has just thrown a tile. These build the other three hands so that we
+// know exactly who can call it.
+//
+//   South (seat 1) sits right after East, so South is the only one who can chi.
+const EAST = "123m 456p 789s EEE C";
+
+/** East discards `tile` with these hands at South, West and North. */
+function eastThrows(tile: Tile, south: string, west: string, north: string, changes: Partial<RoundState> = {}): RoundState {
+  const before: RoundState = deepFreeze({
+    ...startRound(SEED),
+    hands: [[...parseHand(EAST), tile], ...[south, west, north].map(parseHand)],
+    phase: "discard" as const,
+    ...changes,
+  });
+  return deepFreeze(applyAction(before, { type: "discard", tile }));
+}
+
+const CAN_CHI = "56m 1199p 19s SSWPF"; // 56m wants a 4m or 7m
+const CAN_PON = "44m 1199p 19s SSWPF"; // 44m wants a 4m
+const CAN_BOTH = "4456m 1199p 19s SWP";
+
+describe("after a discard: who gets asked", () => {
+  it("skips the call phase when nobody can call", () => {
+    const state = eastThrows("4m", QUIET, QUIET, QUIET);
+    expect(state.phase).toBe("draw");
+    expect(state.turn).toBe(1);
+    expect(state.callers).toEqual([]);
+  });
+
+  it("asks a player who can pon, wherever they sit", () => {
+    expect(eastThrows("4m", CAN_PON, QUIET, QUIET).callers).toEqual([1]);
+    expect(eastThrows("4m", QUIET, CAN_PON, QUIET).callers).toEqual([2]);
+    expect(eastThrows("4m", QUIET, QUIET, CAN_PON).callers).toEqual([3]);
+  });
+
+  it("asks only the next player about chi", () => {
+    expect(eastThrows("4m", CAN_CHI, QUIET, QUIET).callers).toEqual([1]);
+    expect(eastThrows("4m", QUIET, CAN_CHI, CAN_CHI).phase).toBe("draw");
+  });
+
+  it("goes round the table: East is next after North", () => {
+    const before: RoundState = deepFreeze({
+      ...startRound(SEED),
+      hands: [parseHand(CAN_CHI), parseHand(QUIET), parseHand(QUIET), [...parseHand(EAST), "4m"]],
+      turn: 3,
+      phase: "discard",
+    });
+    const state = applyAction(before, { type: "discard", tile: "4m" });
+    expect(state.phase).toBe("call");
+    expect(state.callers).toEqual([0]);
+  });
+
+  it("asks pon before chi", () => {
+    expect(eastThrows("4m", CAN_CHI, QUIET, CAN_PON).callers).toEqual([3, 1]);
+  });
+
+  it("asks a player who can do both only once", () => {
+    expect(eastThrows("4m", CAN_BOTH, QUIET, QUIET).callers).toEqual([1]);
+  });
+
+  it("never offers a player their own discard", () => {
+    // East holds EEE and throws one of them.
+    const state = applyAction(eastHolding(NOT_WINNING), { type: "discard", tile: "E" });
+    expect(state.phase).toBe("draw");
+  });
+
+  it("keeps the turn with the player who discarded, and the tile in their pond", () => {
+    const state = eastThrows("4m", CAN_CHI, QUIET, CAN_PON);
+    expect(state.phase).toBe("call");
+    expect(state.turn).toBe(0);
+    expect(state.discards[0]).toEqual(["4m"]);
+  });
+
+  it("does not offer the very last discard", () => {
+    const state = eastThrows("4m", CAN_CHI, QUIET, CAN_PON, { liveWall: [] });
+    expect(state.phase).toBe("over");
+    expect(state.result).toEqual({ type: "exhaustiveDraw" });
+    expect(state.callers).toEqual([]);
+  });
+
+  it("does not offer a chi that would leave you with nothing you may discard", () => {
+    // After chi with 56m, South would hold only 4m 7m, and both are forbidden.
+    const pon = (tile: Tile): Meld => ({ type: "pon", called: tile, consumed: [tile, tile], from: 3 });
+    const melds = [[], [pon("S"), pon("W"), pon("N")], [], []];
+    expect(eastThrows("4m", "4567m", QUIET, QUIET, { melds }).phase).toBe("draw");
+    expect(eastThrows("4m", "4568m", QUIET, QUIET, { melds }).phase).toBe("call");
+  });
+});
+
+describe("applyAction: pass", () => {
+  it("asks the next caller in line", () => {
+    const after = applyAction(eastThrows("4m", CAN_CHI, QUIET, CAN_PON), { type: "pass" });
+    expect(after.phase).toBe("call");
+    expect(after.callers).toEqual([1]);
+    expect(after.turn).toBe(0);
+  });
+
+  it("moves on to the next player's draw when nobody is left to ask", () => {
+    const before = eastThrows("4m", QUIET, QUIET, CAN_PON);
+    const after = applyAction(before, { type: "pass" });
+    expect(after.phase).toBe("draw");
+    expect(after.callers).toEqual([]);
+    expect(after.turn).toBe(1); // the player after East, not after the one who passed
+    expect(after.discards[0]).toEqual(["4m"]);
+    expect(after.hands).toEqual(before.hands);
+  });
+});
+
+describe("applyAction: pon", () => {
+  const before = () => eastThrows("4m", CAN_CHI, QUIET, CAN_PON);
+  const after = () => applyAction(before(), { type: "pon", consumed: ["4m", "4m"] });
+
+  it("makes a meld from two hand tiles and the discard", () => {
+    expect(after().hands[3]).toEqual(parseHand("1199p 19s SSWPF"));
+    expect(after().melds).toEqual([[], [], [], [{ type: "pon", called: "4m", consumed: ["4m", "4m"], from: 0 }]]);
+  });
+
+  it("takes the tile out of the pond, so every tile is in exactly one place", () => {
+    expect(after().discards).toEqual([[], [], [], []]);
+  });
+
+  it("gives the caller the turn, to discard without drawing", () => {
+    expect(after().turn).toBe(3);
+    expect(after().phase).toBe("discardAfterCall");
+    expect(after().liveWall).toEqual(before().liveWall);
+  });
+
+  it("clears the line, so nobody else is asked about that tile", () => {
+    expect(after().callers).toEqual([]);
+  });
+
+  it("uses exactly the tiles you chose", () => {
+    const state = eastThrows("5m", QUIET, "550m 1199p 19s SWPF", QUIET);
+    const withRed = applyAction(state, { type: "pon", consumed: ["5m", "5mr"] });
+    expect(withRed.hands[2]).toEqual(parseHand("5m 1199p 19s SWPF"));
+    const withoutRed = applyAction(state, { type: "pon", consumed: ["5m", "5m"] });
+    expect(withoutRed.hands[2]).toEqual(parseHand("0m 1199p 19s SWPF"));
+  });
+});
+
+describe("applyAction: chi", () => {
+  it("makes a meld and gives the caller the turn", () => {
+    const after = applyAction(eastThrows("4m", CAN_CHI, QUIET, QUIET), { type: "chi", consumed: ["5m", "6m"] });
+    expect(after.hands[1]).toEqual(parseHand("1199p 19s SSWPF"));
+    expect(after.melds[1]).toEqual([{ type: "chi", called: "4m", consumed: ["5m", "6m"], from: 0 }]);
+    expect(after.discards[0]).toEqual([]);
+    expect(after.turn).toBe(1);
+    expect(after.phase).toBe("discardAfterCall");
+  });
+
+  it("adds new melds after the older ones", () => {
+    const old: Meld = { type: "pon", called: "N", consumed: ["N", "N"], from: 3 };
+    const state = eastThrows("4m", "56m 119p 19s SWP", QUIET, QUIET, { melds: [[], [old], [], []] });
+    const after = applyAction(state, { type: "chi", consumed: ["5m", "6m"] });
+    expect(after.melds[1]).toEqual([old, { type: "chi", called: "4m", consumed: ["5m", "6m"], from: 0 }]);
+  });
+});
+
+describe("applyAction: discard after a call", () => {
+  // West pons East's 4m, so South loses a turn.
+  const called = () => deepFreeze(applyAction(eastThrows("4m", QUIET, CAN_PON, QUIET), { type: "pon", consumed: ["4m", "4m"] }));
+
+  it("moves on to the player after the caller", () => {
+    const after = applyAction(called(), { type: "discard", tile: "F" });
+    expect(after.phase).toBe("draw");
+    expect(after.turn).toBe(3);
+    expect(after.discards).toEqual([[], [], ["F"], []]);
+  });
+
+  it("can itself be called", () => {
+    // North holds 23s, and West throws a 1s.
+    const ponned = applyAction(eastThrows("4m", QUIET, CAN_PON, "23s 1199m 5577p SWP"), { type: "pon", consumed: ["4m", "4m"] });
+    const after = applyAction(ponned, { type: "discard", tile: "1s" });
+    expect(after.phase).toBe("call");
+    expect(after.turn).toBe(2);
+    expect(after.callers).toEqual([3]);
+  });
+});
+
+describe("actingSeat", () => {
+  // Who has to make the next decision? The UI and the bots will ask this a lot.
+  it("is the player whose turn it is", () => {
+    expect(actingSeat(startRound(SEED))).toBe(0);
+    expect(actingSeat(eastHolding(NOT_WINNING, { turn: 2 }))).toBe(2);
+  });
+
+  it("is the first caller in line during the call phase", () => {
+    expect(actingSeat(eastThrows("4m", CAN_CHI, QUIET, CAN_PON))).toBe(3);
+  });
 });
 
 describe("applyAction: illegal moves throw an error", () => {
@@ -198,6 +422,38 @@ describe("applyAction: illegal moves throw an error", () => {
   ];
 
   it.each(cases)("%s", (_name, state, action) => {
+    expect(() => applyAction(state, action)).toThrow();
+  });
+});
+
+describe("applyAction: illegal calls throw an error", () => {
+  const chiOrPon = () => eastThrows("4m", CAN_CHI, QUIET, CAN_PON);
+  const justCalled = () =>
+    applyAction(eastThrows("4m", "4456m 789p 123s EEE", QUIET, QUIET), { type: "chi", consumed: ["5m", "6m"] });
+  const completedByCall = () =>
+    applyAction(eastThrows("4m", "56m 789p 123s EEE FF", QUIET, QUIET), { type: "chi", consumed: ["5m", "6m"] });
+
+  // The table is built inside each test, so a half-finished applyAction only
+  // breaks the tests that need it.
+  const cases: [string, () => RoundState, Action][] = [
+    ["passing when there is nothing to call", () => startRound(SEED), { type: "pass" }],
+    ["passing instead of discarding", () => eastHolding(NOT_WINNING), { type: "pass" }],
+    ["drawing while someone can still call", () => chiOrPon(), { type: "draw" }],
+    ["discarding while someone can still call", () => chiOrPon(), { type: "discard", tile: "C" }],
+    ["chi while someone else can still pon", () => chiOrPon(), { type: "chi", consumed: ["5m", "6m"] }],
+    ["pon with tiles that don't match", () => chiOrPon(), { type: "pon", consumed: ["1p", "1p"] }],
+    ["pon with a tile you don't have", () => chiOrPon(), { type: "pon", consumed: ["4m", "4p"] }],
+    ["pon with only one tile", () => chiOrPon(), { type: "pon", consumed: ["4m"] }],
+    ["pon when there is nothing to call", () => eastHolding(NOT_WINNING), { type: "pon", consumed: ["E", "E"] }],
+    ["chi by a player who isn't next", () => eastThrows("4m", QUIET, CAN_BOTH, QUIET), { type: "chi", consumed: ["5m", "6m"] }],
+    ["chi with tiles that don't make a run", () => applyAction(chiOrPon(), { type: "pass" }), { type: "chi", consumed: ["5m", "S"] }],
+    ["drawing after a call", () => justCalled(), { type: "draw" }],
+    ["discarding the tile you just called", () => justCalled(), { type: "discard", tile: "4m" }],
+    ["tsumo right after a call, even with a complete hand", () => completedByCall(), { type: "tsumo" }],
+  ];
+
+  it.each(cases)("%s", (_name, makeState, action) => {
+    const state = makeState();
     expect(() => applyAction(state, action)).toThrow();
   });
 });
@@ -222,6 +478,53 @@ describe("legalActions", () => {
   it("includes tsumo when the hand is complete", () => {
     const expected = discards(["1m", "2m", "3m", "4p", "5p", "6p", "7s", "8s", "9s", "E", "5s"]);
     sameActions(legalActions(eastHolding(WINNING)), [...expected, { type: "tsumo" }]);
+  });
+
+  it("is each way to pon, plus pass", () => {
+    const state = eastThrows("5m", QUIET, "550m 1199p 19s SWPF", QUIET);
+    sameActions(legalActions(state), [
+      { type: "pon", consumed: ["5m", "5m"] },
+      { type: "pon", consumed: ["5m", "5mr"] },
+      { type: "pass" },
+    ]);
+  });
+
+  it("is each way to chi, plus pass", () => {
+    const state = eastThrows("4m", "2356m 1199p 19s SWP", QUIET, QUIET);
+    sameActions(legalActions(state), [
+      { type: "chi", consumed: ["2m", "3m"] },
+      { type: "chi", consumed: ["3m", "5m"] },
+      { type: "chi", consumed: ["5m", "6m"] },
+      { type: "pass" },
+    ]);
+  });
+
+  it("includes both pon and chi for a player who can do both", () => {
+    sameActions(legalActions(eastThrows("4m", CAN_BOTH, QUIET, QUIET)), [
+      { type: "pon", consumed: ["4m", "4m"] },
+      { type: "chi", consumed: ["5m", "6m"] },
+      { type: "pass" },
+    ]);
+  });
+
+  it("does not offer chi to a player who isn't next", () => {
+    sameActions(legalActions(eastThrows("4m", QUIET, CAN_BOTH, QUIET)), [
+      { type: "pon", consumed: ["4m", "4m"] },
+      { type: "pass" },
+    ]);
+  });
+
+  it("leaves out forbidden discards after a call", () => {
+    const state = eastThrows("4m", "44567m 1199p 19s SW", QUIET, QUIET);
+    const after = applyAction(state, { type: "chi", consumed: ["5m", "6m"] });
+    // 4m (the tile you called) and 7m (the other end) are out.
+    sameActions(legalActions(after), discards(["1p", "9p", "1s", "9s", "S", "W"]));
+  });
+
+  it("does not offer tsumo right after a call, even with a complete hand", () => {
+    const state = eastThrows("4m", "56m 789p 123s EEE FF", QUIET, QUIET);
+    const after = applyAction(state, { type: "chi", consumed: ["5m", "6m"] });
+    expect(legalActions(after)).not.toContainEqual({ type: "tsumo" });
   });
 
   it("is empty once the round is over", () => {

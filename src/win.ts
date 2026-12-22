@@ -1,4 +1,4 @@
-import { type Tile, getSuit, YAOCHUUHAI } from "./tiles.js";
+import { type Tile, getSuit, TILE_KINDS, YAOCHUUHAI } from "./tiles.js";
 
 // Turns a hand into 34 counts, one per kind of tile:
 // 0-8 are 1m-9m, 9-17 are 1p-9p, 18-26 are 1s-9s, 27-33 are E S W N P F C.
@@ -72,8 +72,17 @@ export function tileToIndex(tile: Tile): number {
     throw new Error(`Invalid tile: ${tile}`);
 }
 
-export function isStandardWin(hand: readonly Tile[]): boolean {
-    if (hand.length !== 14) {
+// The other way round: 0 is 1m, 27 is E. Never gives a red five.
+export function indexToTile(index: number): Tile {
+    const tile = TILE_KINDS[index];
+    if (tile === undefined) {
+        throw new Error(`Invalid tile index: ${index}`);
+    }
+    return tile;
+}
+
+export function isStandardWin(hand: readonly Tile[], meldCount: number = 0): boolean {
+    if (hand.length !== 14 - meldCount * 3) {
         return false;
     }
     const tileArray = countTiles(hand);
@@ -91,7 +100,7 @@ export function isStandardWin(hand: readonly Tile[]): boolean {
     return false;
 }
 
-function getSuitFromIndex(index: number): "m" | "p" | "s" | "honor" {
+export function getSuitFromIndex(index: number): "m" | "p" | "s" | "honor" {
     if (index < 9) {
         return "m";
     } else if (index < 18) {
@@ -130,6 +139,6 @@ function canFormSets(tileArray: number[]): boolean {
     return true;
 }
 
-export function isWinningHand(hand: readonly Tile[]): boolean {
-    return isSevenPairs(hand) || isThirteenOrphans(hand) || isStandardWin(hand);
+export function isWinningHand(hand: readonly Tile[], meldCount: number = 0): boolean {
+    return meldCount === 0 ? isSevenPairs(hand) || isThirteenOrphans(hand) || isStandardWin(hand) : isStandardWin(hand, meldCount);
 }
