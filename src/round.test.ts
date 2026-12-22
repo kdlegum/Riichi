@@ -16,7 +16,6 @@
 //     result:   null while playing, then one of
 //                 { type: "tsumo", winner: number }
 //                 { type: "exhaustiveDraw" }      the wall ran out
-//                 { type: "abortiveDraw", reason: "fourKans" }
 //   }
 //
 // An ACTION is one move, also just data:
@@ -693,8 +692,7 @@ describe("added kan", () => {
 
 describe("when you can't kan", () => {
   const types = (state: RoundState) => legalActions(state).map((action) => action.type);
-  // All by North, because the round would end if two players shared them.
-  const fourKans = [[], [], [], [kanOf("1m"), kanOf("9m"), kanOf("N"), kanOf("P")]];
+  const fourKans = [[], [kanOf("1m"), kanOf("9m")], [kanOf("N")], [kanOf("P")]];
 
   it("not on the very last tile, because nothing is left to refill the dead wall", () => {
     expect(types(eastHolding("123m 456p 789s EEEE C", { liveWall: [] }))).not.toContain("closedKan");
@@ -735,42 +733,5 @@ describe("when you can't kan", () => {
   it.each(cases)("throws: %s", (_name, makeState, action) => {
     const state = makeState();
     expect(() => applyAction(state, action)).toThrow();
-  });
-});
-
-// Suukaikan: once two or more players have made four kans between them, the
-// round is a draw. It ends on the discard after the fourth kan, so that player
-// still gets their replacement tile and a chance to win with it. If all four
-// belong to one player, play goes on, because they may be going for suukantsu.
-describe("four kans", () => {
-  // East holds EEEE and makes the fourth kan of the round.
-  const eastKans = (melds: Meld[][]) =>
-    deepFreeze(applyAction(eastHolding("123m 456p 789s EEEE C", { melds }), { type: "closedKan", consumed: ["E", "E", "E", "E"] }));
-  const shared = [[], [kanOf("1m"), kanOf("9m")], [kanOf("N")], []];
-
-  it("ends the round on the next discard when players share them", () => {
-    const after = applyAction(applyAction(eastKans(shared), DRAW), { type: "discard", tile: "C" });
-    expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "abortiveDraw", reason: "fourKans" });
-    expect(after.callers).toEqual([]);
-    expect(after.discards[0]).toEqual(["C"]);
-  });
-
-  it("still lets the player draw, and win on the replacement tile", () => {
-    const start = startRound(SEED);
-    const state = { ...eastKans(shared), deadWall: start.deadWall.with(3, "C") };
-    const drawn = applyAction(state, DRAW);
-    expect(drawn.phase).toBe("discard");
-    expect(applyAction(drawn, { type: "tsumo" }).result).toEqual({ type: "tsumo", winner: 0 });
-  });
-
-  it("goes on when one player made all four", () => {
-    const state = eastHolding("9m C", { melds: [[kanOf("1m"), kanOf("1p"), kanOf("N"), kanOf("E")], [], [], []] });
-    expect(applyAction(state, { type: "discard", tile: "C" }).phase).toBe("draw");
-  });
-
-  it("goes on after only three", () => {
-    const three = eastKans([[], [kanOf("1m")], [kanOf("N")], []]);
-    expect(applyAction(applyAction(three, DRAW), { type: "discard", tile: "C" }).phase).toBe("draw");
   });
 });
