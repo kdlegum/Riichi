@@ -27,7 +27,7 @@ export type Action = { type: "draw" }
                    | { type: "pass" }
                    | { type: "closedKan", consumed: Tile[] }
                    | { type: "openKan", consumed: Tile[] }
-                   | { type: "addedKan", consumed: Tile };
+                   | { type: "addedKan", tile: Tile };
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" ? state.callers[0]! : state.turn;
@@ -216,21 +216,21 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
     }
     if (action.type === "addedKan") {
-    const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.consumed === action.consumed);
+    const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
     if (!isLegal) {
-        throw new Error(`Cannot add ${action.consumed} to a pon`);
+        throw new Error(`Cannot add ${action.tile} to a pon`);
     }
     const melds = state.melds[state.turn]!.map((meld): Meld => {
-        if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.consumed)) {
+        if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.tile)) {
             // return a copy of the meld with type "addedKan"
             // and action.tile at the end of consumed
-            return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.consumed] };
+            return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.tile] };
         }
         return meld; // the other melds stay as they are
     });
     // return the new state: the tile leaves the hand, the new melds,
     // and phase "drawAfterKan"
-    const newHand = removeOneTile(state.hands[state.turn]!, action.consumed);
+    const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
     return {
         ...state,
         melds: state.melds.with(state.turn, melds),
@@ -257,7 +257,7 @@ export function legalActions(state: RoundState): Action[] {
                 actions.push({ type: "closedKan", consumed: option });
             }
             for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
-                actions.push({ type: "addedKan", consumed: option });
+                actions.push({ type: "addedKan", tile: option });
             }
         }
 
