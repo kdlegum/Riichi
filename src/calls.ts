@@ -1,12 +1,14 @@
-import { isHonor, isRed, type Tile } from "./tiles.js";
+import { sortHand } from "./hand.js";
+import { isHonor, isRed, TILE_KINDS, type Tile } from "./tiles.js";
 import { getSuitFromIndex, indexToTile, tileToIndex } from "./win.js";
 
-export type Meld = {
+export type Meld = | {
     type: "pon" | "chi",
     called: Tile,
     consumed: Tile[],
     from: number
 }
+| { type: "closedKan"; consumed: Tile[] };
 
 export function ponOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
     // every tile in hand of the same kind (5m and 5mr count as the same)
@@ -65,6 +67,9 @@ function bothVersions(index: number): Tile[] {
 }
 
 export function forbiddenDiscards(meld: Meld): Tile[] {
+
+    if (meld.type === "closedKan") return [];
+
     const called = tileToIndex(meld.called);
     const indexes = [called]; // always forbidden, pon or chi
 
@@ -79,4 +84,20 @@ export function forbiddenDiscards(meld: Meld): Tile[] {
         }
     }
     return indexes.flatMap(bothVersions);
+}
+
+export function meldTiles(meld: Meld): Tile[] {
+    if (meld.type === "closedKan") return meld.consumed;
+    return [meld.called, ...meld.consumed];
+}
+
+export function closedKanOptions(hand: readonly Tile[]): Tile[][] {
+    const options: Tile[][] = [];
+    for (const kind of TILE_KINDS) {
+        const matches = hand.filter((t) => tileToIndex(t) === tileToIndex(kind));
+        if (matches.length === 4) {
+            options.push(sortHand(matches));
+        }
+    }
+    return options;
 }
