@@ -45,7 +45,13 @@ export function chiOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
         // push [low, high] for every low in lows and every high in highs
         for (const low of lows) {
             for (const high of highs) {
-                options.push([low, high]);
+                const left = [...hand];
+                left.splice(left.indexOf(low), 1);
+                left.splice(left.indexOf(high), 1);
+                const forbidden = forbiddenDiscards({ type: "chi", called: tile, consumed: [low, high], from: 0 });
+                if (left.some((t) => !forbidden.includes(t))) {
+                    options.push([low, high]);
+                }
             }
         }
     }
