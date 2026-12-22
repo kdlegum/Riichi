@@ -18,6 +18,7 @@
 // The last one is the payoff: seed + log IS the game. Saved games, the replay
 // viewer and the post-game review all come from this.
 import { describe, expect, it } from "vitest";
+import { meldTiles } from "./calls.js";
 import { playRound, randomBot, replay, type Bot } from "./play.js";
 import { createRng } from "./rng.js";
 import { applyAction, legalActions, startRound, type Action } from "./round.js";
@@ -25,9 +26,9 @@ import { buildWall } from "./wall.js";
 
 const SEED = 2026;
 
-/** Draws and discards. Never wins and never calls. */
+/** Draws and discards. Never wins, calls or kans. */
 const neverWinsBot: Bot = (actions) =>
-  actions.find((action) => action.type === "pass") ?? actions.find((action) => action.type !== "tsumo")!;
+  actions.find((action) => action.type === "pass" || action.type === "draw" || action.type === "discard")!;
 
 describe("randomBot", () => {
   const actions: Action[] = [
@@ -81,6 +82,23 @@ describe("playRound", () => {
     expect(types).toContain("pass");
   });
 
+  it("random bots make every kind of kan sooner or later", () => {
+    const types = new Set<string>();
+    for (let seed = 0; seed < 50; seed++) {
+      const { log } = playRound(seed, randomBot(createRng(seed)));
+      log.forEach((action) => types.add(action.type));
+    }
+    expect(types).toContain("closedKan");
+    expect(types).toContain("openKan");
+    expect(types).toContain("addedKan");
+  });
+
+  it("keeps the dead wall at 14 tiles, over 50 random rounds", () => {
+    for (let seed = 0; seed < 50; seed++) {
+      expect(playRound(seed, randomBot(createRng(seed))).state.deadWall).toHaveLength(14);
+    }
+  });
+
   it("keeps every hand the right size: 13 tiles, counting 3 for each meld", () => {
     const { log } = playRound(SEED, randomBot(createRng(1)));
     let state = startRound(SEED);
@@ -99,7 +117,7 @@ describe("playRound", () => {
       const { state } = playRound(seed, randomBot(createRng(seed)));
       const everything = [
         ...state.hands.flat(),
-        ...state.melds.flat().flatMap((meld) => [meld.called, ...meld.consumed]),
+        ...state.melds.flat().flatMap(meldTiles),
         ...state.discards.flat(),
         ...state.liveWall,
         ...state.deadWall,

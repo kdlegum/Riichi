@@ -1,6 +1,6 @@
 // Watch four random bots play a round. Run with:  npm run play
 // or pick a seed:                                 npm run play -- 42
-import type { Meld } from "./calls.js";
+import { meldTiles, type Meld } from "./calls.js";
 import { formatHand } from "./hand.js";
 import { playRound, randomBot } from "./play.js";
 import { createRng } from "./rng.js";
@@ -12,7 +12,7 @@ const seats = ["East ", "South", "West ", "North"];
 
 /** The hand, then each meld in brackets: 123m 55p [EEE] [456s] */
 function formatSeat(hand: readonly Tile[], melds: readonly Meld[]): string {
-  const sets = melds.map((meld) => `[${formatHand([meld.called, ...meld.consumed])}]`);
+  const sets = melds.map((meld) => `[${formatHand(meldTiles(meld))}]`);
   return [formatHand(hand), ...sets].join(" ");
 }
 
@@ -28,9 +28,13 @@ for (const action of log) {
   if (action.type === "discard") {
     const drew = state.phase === "discard" ? `drew ${state.hands[seat]!.at(-1)!.padEnd(3)}` : "        ";
     console.log(`${seats[seat]}  ${drew}  threw ${action.tile.padEnd(3)}  ${table}`);
-  } else if (action.type === "pon" || action.type === "chi") {
-    const { called, from } = next.melds[seat]!.at(-1)!;
-    console.log(`${seats[seat]}  ${action.type.toUpperCase()} ${called} from ${seats[from]!.trim()}`);
+  } else if (action.type === "pon" || action.type === "chi" || action.type === "openKan") {
+    const name = action.type === "openKan" ? "KAN" : action.type.toUpperCase();
+    console.log(`${seats[seat]}  ${name} ${state.discards[state.turn]!.at(-1)!} from ${seats[state.turn]!.trim()}`);
+  } else if (action.type === "closedKan") {
+    console.log(`${seats[seat]}  CLOSED KAN ${action.consumed[0]!}`);
+  } else if (action.type === "addedKan") {
+    console.log(`${seats[seat]}  ADDED KAN ${action.tile}`);
   }
   state = next;
 }
