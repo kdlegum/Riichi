@@ -37,6 +37,10 @@ function kanCount(state: RoundState): number {
     return state.melds.flat().filter((meld) => meld.type !== "pon" && meld.type !== "chi").length;
 }
 
+function canKan(state: RoundState): boolean {
+    return state.liveWall.length > 0 && kanCount(state) < 4;
+}
+
 export function startRound(seed: number): RoundState {
     const wall = buildWall(seed);
     const { hands, liveWall, deadWall } = deal(wall);
@@ -69,7 +73,6 @@ function forbiddenNow(state: RoundState): Tile[] {
 
 export function applyAction(state: RoundState, action: Action): RoundState {
     if (action.type === "draw") {
-
         if (state.phase === "drawAfterKan") {
         const spot = kanCount(state) - 1; // the kan we just made is already counted
         const hand = state.hands[state.turn]!;
@@ -197,8 +200,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         };
     }
     if (action.type === "closedKan") {
-        if (state.phase !== "discard") {
-            throw new Error(`Cannot declare closed kan in phase ${state.phase}`);
+        if (state.phase !== "discard" || !canKan(state)) {
+            throw new Error(`Cannot declare closed kan in phase ${state.phase} or no kan is available`);
         }
         let hand = state.hands[state.turn]!;
         const options = closedKanOptions(hand);
@@ -252,7 +255,7 @@ export function legalActions(state: RoundState): Action[] {
         if (state.phase === "discard" && isWinningHand(hand, state.melds[state.turn]!.length)) {
             actions.push({ type: "tsumo" });
         }
-        if (state.phase === "discard") {
+        if (state.phase === "discard" && canKan(state)) {
             for (const option of closedKanOptions(hand)) {
                 actions.push({ type: "closedKan", consumed: option });
             }
@@ -286,8 +289,10 @@ export function legalActions(state: RoundState): Action[] {
                 actions.push({ type: "chi", consumed });
             }
         }
-        for (const consumed of openKanOptions(hand, tile)) {
-            actions.push({ type: "openKan", consumed });
+        if (canKan(state)) {
+            for (const consumed of openKanOptions(hand, tile)) {
+                actions.push({ type: "openKan", consumed });
+            }
         }
         return actions;
     }
