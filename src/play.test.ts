@@ -25,8 +25,9 @@ import { buildWall } from "./wall.js";
 
 const SEED = 2026;
 
-/** Draws, then discards the first tile it's offered. Never calls tsumo. */
-const neverWinsBot: Bot = (actions) => actions.find((action) => action.type !== "tsumo")!;
+/** Draws and discards. Never wins and never calls. */
+const neverWinsBot: Bot = (actions) =>
+  actions.find((action) => action.type === "pass") ?? actions.find((action) => action.type !== "tsumo")!;
 
 describe("randomBot", () => {
   const actions: Action[] = [
@@ -56,8 +57,8 @@ describe("playRound", () => {
     expect(state.phase).toBe("over");
     expect(state.result).toEqual({ type: "exhaustiveDraw" });
     expect(state.liveWall).toEqual([]);
-    // 70 tiles to draw, and each one is followed by a discard.
-    expect(log).toHaveLength(140);
+    // 70 tiles to draw, and each one is followed by a discard. (Passes are extra.)
+    expect(log.filter((action) => action.type !== "pass")).toHaveLength(140);
     // 70 turns over 4 seats: East and South get one more than the others.
     expect(state.discards.map((pond) => pond.length)).toEqual([18, 18, 17, 17]);
   });
@@ -72,11 +73,33 @@ describe("playRound", () => {
     expect(state.phase).toBe("over");
   });
 
+  it("random bots call sometimes", () => {
+    const { log } = playRound(SEED, randomBot(createRng(1)));
+    const types = new Set(log.map((action) => action.type));
+    expect(types).toContain("chi");
+    expect(types).toContain("pon");
+    expect(types).toContain("pass");
+  });
+
+  it("keeps every hand the right size: 13 tiles, counting 3 for each meld", () => {
+    const { log } = playRound(SEED, randomBot(createRng(1)));
+    let state = startRound(SEED);
+    for (const action of log) {
+      state = applyAction(state, action);
+      state.hands.forEach((hand, seat) => {
+        // The player about to discard, or who just won, holds one extra.
+        const extra = seat === state.turn && (state.phase === "discard" || state.phase === "discardAfterCall" || state.result?.type === "tsumo");
+        expect(hand.length + 3 * state.melds[seat]!.length).toBe(extra ? 14 : 13);
+      });
+    }
+  });
+
   it("never loses or invents a tile, over 50 random rounds", () => {
     for (let seed = 0; seed < 50; seed++) {
       const { state } = playRound(seed, randomBot(createRng(seed)));
       const everything = [
         ...state.hands.flat(),
+        ...state.melds.flat().flatMap((meld) => [meld.called, ...meld.consumed]),
         ...state.discards.flat(),
         ...state.liveWall,
         ...state.deadWall,
@@ -99,10 +122,10 @@ describe("replay", () => {
   });
 
   it("can stop partway, to see the table at any moment", () => {
-    const { log } = playRound(SEED, randomBot(createRng(1)));
+    const { log } = playRound(SEED, neverWinsBot);
     expect(replay(SEED, [])).toEqual(startRound(SEED));
-    const partway = replay(SEED, log.slice(0, 10));
-    expect(partway.discards.flat()).toHaveLength(5);
-    expect(partway.turn).toBe(1);
+    const partway = replay(SEED, log.slice(0, 2)); // East draws, East discards
+    expect(partway.discards.flat()).toHaveLength(1);
+    expect(partway.liveWall).toHaveLength(69);
   });
 });
