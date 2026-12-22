@@ -11,7 +11,8 @@
     "test": "vitest",
     "test:once": "vitest run",
     "typecheck": "tsc --noEmit",
-    "deal": "tsx src/demo.ts"
+    "deal": "tsx src/demo.ts",
+    "play": "tsx src/play-demo.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
