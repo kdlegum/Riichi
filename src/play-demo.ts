@@ -46,6 +46,8 @@ const { result } = final;
 if (result?.type === "tsumo") {
   const { winner } = result;
   console.log(`\n${seats[winner]!.trim()} wins by tsumo: ${formatSeat(final.hands[winner]!, final.melds[winner]!)}`);
+} else if (result?.type === "abortiveDraw") {
+  console.log("\nFour kans by different players: the round is a draw.");
 } else {
   console.log("\nThe wall ran out. Nobody won.");
 }
