@@ -1,5 +1,5 @@
-import { getSuit, isHonor, isRed, type Tile } from  "./tiles.js"
-import { countTiles, tileToIndex, getSuitFromIndex, indexToTile } from "./win.js"
+import { isHonor, isRed, type Tile } from "./tiles.js";
+import { getSuitFromIndex, indexToTile, tileToIndex } from "./win.js";
 
 export type Meld = {
     type: "pon" | "chi",
@@ -69,14 +69,14 @@ export function forbiddenDiscards(meld: Meld): Tile[] {
     const indexes = [called]; // always forbidden, pon or chi
 
     if (meld.type === "chi") {
-    const low = tileToIndex(meld.consumed[0]!);
-    const high = tileToIndex(meld.consumed[1]!);
-    if (called < low && called % 9 <= 5) {
-        indexes.push(called + 3);
-    }
-    if (called > high && called % 9 >= 3) {
-        indexes.push(called - 3);
-    }
+        const low = tileToIndex(meld.consumed[0]!);
+        const high = tileToIndex(meld.consumed[1]!);
+        if (called < low && called % 9 <= 5) {
+            indexes.push(called + 3);
+        }
+        if (called > high && called % 9 >= 3) {
+            indexes.push(called - 3);
+        }
     }
     return indexes.flatMap(bothVersions);
 }
