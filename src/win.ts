@@ -72,8 +72,34 @@ export function tileToIndex(tile: Tile): number {
     throw new Error(`Invalid tile: ${tile}`);
 }
 
-export function isStandardWin(hand: readonly Tile[]): boolean {
-    if (hand.length !== 14) {
+export function indexToTile(index: number): Tile {
+    if (index < 0 || index >= 34) {
+        throw new Error(`Invalid tile index: ${index}`);
+    }
+    const suit = getSuitFromIndex(index);
+    if (suit === "honor") {
+        switch (index) {
+            case 27: return "E";
+            case 28: return "S";
+            case 29: return "W";
+            case 30: return "N";
+            case 31: return "P";
+            case 32: return "F";
+            case 33: return "C";
+        }
+    } else {
+        const rank = index % 9 + 1;
+        switch (suit) {
+            case "m": return `${rank}m`! as Tile;
+            case "p": return `${rank}p`! as Tile;
+            case "s": return `${rank}s`! as Tile;
+        }
+    }
+    throw new Error(`Invalid tile index: ${index}`);
+}
+
+export function isStandardWin(hand: readonly Tile[], meldCount: number=0): boolean {
+    if (hand.length !== 14 - meldCount * 3) {
         return false;
     }
     const tileArray = countTiles(hand);
@@ -91,7 +117,7 @@ export function isStandardWin(hand: readonly Tile[]): boolean {
     return false;
 }
 
-function getSuitFromIndex(index: number): "m" | "p" | "s" | "honor" {
+export function getSuitFromIndex(index: number): "m" | "p" | "s" | "honor" {
     if (index < 9) {
         return "m";
     } else if (index < 18) {
@@ -130,6 +156,6 @@ function canFormSets(tileArray: number[]): boolean {
     return true;
 }
 
-export function isWinningHand(hand: readonly Tile[]): boolean {
-    return isSevenPairs(hand) || isThirteenOrphans(hand) || isStandardWin(hand);
+export function isWinningHand(hand: readonly Tile[], meldCount: number=0): boolean {
+    return meldCount === 0 ? isSevenPairs(hand) || isThirteenOrphans(hand) || isStandardWin(hand) : isStandardWin(hand, meldCount);
 }
