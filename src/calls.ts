@@ -1,12 +1,14 @@
-import { isHonor, isRed, type Tile } from "./tiles.js";
+import { sortHand } from "./hand.js";
+import { isHonor, isRed, TILE_KINDS, type Tile } from "./tiles.js";
 import { getSuitFromIndex, indexToTile, tileToIndex } from "./win.js";
 
-export type Meld = {
-    type: "pon" | "chi",
+export type Meld = | {
+    type: "pon" | "chi" | "openKan" | "addedKan",
     called: Tile,
     consumed: Tile[],
     from: number
 }
+| { type: "closedKan"; consumed: Tile[] };
 
 export function ponOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
     // every tile in hand of the same kind (5m and 5mr count as the same)
@@ -24,6 +26,14 @@ export function ponOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
         options.push([plain[0]!, red[0]!]);
     }
     return options;
+}
+
+export function openKanOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
+    const matches = hand.filter((t) => tileToIndex(t) === tileToIndex(tile));
+    if (matches.length === 3) {
+        return [sortHand(matches)];
+    }
+    return [];
 }
 
 // offset 1 from 4m is 5m: gives [], ["5m"], ["5mr"] or ["5m", "5mr"]
@@ -65,6 +75,9 @@ function bothVersions(index: number): Tile[] {
 }
 
 export function forbiddenDiscards(meld: Meld): Tile[] {
+
+    if (meld.type === "closedKan") return [];
+
     const called = tileToIndex(meld.called);
     const indexes = [called]; // always forbidden, pon or chi
 
@@ -79,4 +92,27 @@ export function forbiddenDiscards(meld: Meld): Tile[] {
         }
     }
     return indexes.flatMap(bothVersions);
+}
+
+export function meldTiles(meld: Meld): Tile[] {
+    if (meld.type === "closedKan") return meld.consumed;
+    return [meld.called, ...meld.consumed];
+}
+
+// every hand tile that fits one of the pons
+export function addedKanOptions(hand: readonly Tile[], melds: readonly Meld[]): Tile[] {
+    return hand.filter((tile) => 
+        melds.some((meld) => meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(tile))
+    );
+}
+
+export function closedKanOptions(hand: readonly Tile[]): Tile[][] {
+    const options: Tile[][] = [];
+    for (const kind of TILE_KINDS) {
+        const matches = hand.filter((t) => tileToIndex(t) === tileToIndex(kind));
+        if (matches.length === 4) {
+            options.push(sortHand(matches));
+        }
+    }
+    return options;
 }

@@ -4,14 +4,15 @@
 //
 //   RoundState = {
 //     hands:    Tile[][]   4 hands, seat 0 is East (the dealer)
-//     melds:    Meld[][]   NEW: 4 lists of called sets, oldest first
+//     melds:    Meld[][]   4 lists of called sets, oldest first
 //     discards: Tile[][]   4 discard ponds, oldest tile first
 //     liveWall: Tile[]     tiles left to draw; the next one is liveWall[0]
-//     deadWall: Tile[]     untouched until we add kans
+//     deadWall: Tile[]     14 tiles; the first 4 are replacements after a kan
 //     turn:     number     whose turn it is, 0 to 3
-//     callers:  number[]   NEW: seats still deciding whether to call, first
+//     callers:  number[]   seats still deciding whether to call, first
 //                          in line first. Empty outside the "call" phase.
-//     phase:    "draw" | "discard" | "call" | "discardAfterCall" | "over"
+//     phase:    "draw" | "discard" | "call" | "discardAfterCall"
+//               | "drawAfterKan" | "over"
 //     result:   null while playing, then one of
 //                 { type: "tsumo", winner: number }
 //                 { type: "exhaustiveDraw" }      the wall ran out
@@ -22,9 +23,12 @@
 //   Action = { type: "draw" }
 //          | { type: "discard", tile: Tile }
 //          | { type: "tsumo" }
-//          | { type: "pon", consumed: Tile[] }    NEW
-//          | { type: "chi", consumed: Tile[] }    NEW
-//          | { type: "pass" }                     NEW: no thanks
+//          | { type: "pon", consumed: Tile[] }
+//          | { type: "chi", consumed: Tile[] }
+//          | { type: "pass" }                          no thanks
+//          | { type: "closedKan", consumed: Tile[] }   NEW: four tiles
+//          | { type: "openKan", consumed: Tile[] }     NEW: three tiles
+//          | { type: "addedKan", tile: Tile }          NEW: goes on a pon
 //
 // applyAction(state, action) builds the NEXT state and never changes the one
 // you give it.
@@ -41,6 +45,13 @@
 //                                     "draw"              if not: next player
 //   "discardAfterCall" --discard-->   same three as "discard"
 //
+// And with kans:
+//
+//   "discard"          --closedKan-->  "drawAfterKan"     same player
+//   "discard"          --addedKan-->   "drawAfterKan"     same player
+//   "call"             --openKan-->    "drawAfterKan"     turn jumps to the caller
+//   "drawAfterKan"     --draw-->       "discard"          same player
+//
 // During "call", `turn` is still the player who discarded, so the tile on
 // offer is the last one in discards[turn]. The player who has to answer is
 // callers[0].
@@ -52,11 +63,17 @@
 // "discardAfterCall" is its own phase because two rules differ from a normal
 // discard: you can't tsumo (you didn't draw), and forbiddenDiscards applies.
 //
-// Not in this step: kans, ron, riichi, scoring. They come later.
+// Why the extra draw? A kan uses four tiles for one set, so you'd be one tile
+// short. The replacement comes from the DEAD WALL. That must always hold 14
+// tiles, so the last tile of the live wall moves over to fill the gap:
 //
-// Suggested order: calls.ts, then the meldCount part of win.ts, then here:
-// the types and startRound, discard -> "call", pass, pon, chi,
-// discardAfterCall, and legalActions last.
+//   the 1st kan of the round takes deadWall[0], the 2nd takes deadWall[1], ...
+//   and liveWall.at(-1) goes into that same spot.
+//
+// Filling the same spot means nothing else in the dead wall ever moves, which
+// will matter for the dora indicators in step 6.
+//
+// Not in this step: ron, riichi, dora, scoring. They come later.
 import { describe, expect, it } from "vitest";
 import { deal } from "./deal.js";
 import { parseHand } from "./hand.js";
@@ -480,11 +497,12 @@ describe("legalActions", () => {
     sameActions(legalActions(eastHolding(WINNING)), [...expected, { type: "tsumo" }]);
   });
 
-  it("is each way to pon, plus pass", () => {
+  it("is each way to pon or kan, plus pass", () => {
     const state = eastThrows("5m", QUIET, "550m 1199p 19s SWPF", QUIET);
     sameActions(legalActions(state), [
       { type: "pon", consumed: ["5m", "5m"] },
       { type: "pon", consumed: ["5m", "5mr"] },
+      { type: "openKan", consumed: ["5m", "5m", "5mr"] },
       { type: "pass" },
     ]);
   });
@@ -530,5 +548,190 @@ describe("legalActions", () => {
   it("is empty once the round is over", () => {
     const state = eastHolding(WINNING, { phase: "over", result: { type: "tsumo", winner: 0 } });
     expect(legalActions(state)).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- kans ----
+
+const kanOf = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, tile, tile, tile] });
+const ponOf = (tile: Tile): Meld => ({ type: "pon", called: tile, consumed: [tile, tile], from: 2 });
+const DRAW: Action = { type: "draw" };
+
+describe("closed kan", () => {
+  const KAN_E: Action = { type: "closedKan", consumed: ["E", "E", "E", "E"] };
+  const before = () => eastHolding("123m 456p 789s EEEE C");
+  const after = () => deepFreeze(applyAction(before(), KAN_E));
+
+  it("is offered when you hold all four", () => {
+    expect(legalActions(before())).toContainEqual(KAN_E);
+    expect(legalActions(eastHolding(WINNING)).map((action) => action.type)).not.toContain("closedKan");
+  });
+
+  it("moves the four tiles from the hand to a meld", () => {
+    expect(after().hands[0]).toEqual(parseHand("123m 456p 789s C"));
+    expect(after().melds).toEqual([[kanOf("E")], [], [], []]);
+  });
+
+  it("keeps the turn, and the only thing to do is draw", () => {
+    expect(after().turn).toBe(0);
+    expect(after().phase).toBe("drawAfterKan");
+    expect(legalActions(after())).toEqual([DRAW]);
+  });
+
+  it("can use four tiles you were dealt, not just the one you drew", () => {
+    const state = eastHolding("EEEE 123m 456p 789s C");
+    expect(applyAction(state, KAN_E).hands[0]).toEqual(parseHand("123m 456p 789s C"));
+  });
+});
+
+describe("drawing after a kan", () => {
+  const kanned = () =>
+    deepFreeze(applyAction(eastHolding("123m 456p 789s EEEE C"), { type: "closedKan", consumed: ["E", "E", "E", "E"] }));
+
+  it("takes the first dead wall tile", () => {
+    const before = kanned();
+    const after = applyAction(before, DRAW);
+    expect(after.hands[0]).toEqual([...before.hands[0]!, before.deadWall[0]]);
+    expect(after.phase).toBe("discard");
+    expect(after.turn).toBe(0);
+  });
+
+  it("fills the gap with the last live tile, so the dead wall stays at 14", () => {
+    const before = kanned();
+    const after = applyAction(before, DRAW);
+    expect(after.deadWall).toEqual([before.liveWall.at(-1), ...before.deadWall.slice(1)]);
+    expect(after.liveWall).toEqual(before.liveWall.slice(0, -1));
+  });
+
+  it("takes the next dead wall tile for each kan, whoever made the others", () => {
+    const before: RoundState = deepFreeze({ ...kanned(), melds: [[kanOf("E")], [kanOf("N")], [ponOf("W")], []] });
+    const after = applyAction(before, DRAW);
+    expect(after.hands[0]!.at(-1)).toBe(before.deadWall[1]);
+    expect(after.deadWall).toEqual(before.deadWall.with(1, before.liveWall.at(-1)!));
+  });
+
+  it("can win the round on the replacement tile", () => {
+    const start = startRound(SEED);
+    const state = eastHolding("123m 456p 789s EEEE C", { deadWall: ["C", ...start.deadWall.slice(1)] });
+    const drawn = applyAction(applyAction(state, { type: "closedKan", consumed: ["E", "E", "E", "E"] }), DRAW);
+    expect(legalActions(drawn)).toContainEqual({ type: "tsumo" });
+    expect(applyAction(drawn, { type: "tsumo" }).result).toEqual({ type: "tsumo", winner: 0 });
+  });
+
+  it("can be followed by another kan", () => {
+    const start = startRound(SEED);
+    const state = eastHolding("123m 456p 999s EEEE C", { deadWall: ["9s", ...start.deadWall.slice(1)] });
+    const drawn = applyAction(applyAction(state, { type: "closedKan", consumed: ["E", "E", "E", "E"] }), DRAW);
+    expect(legalActions(drawn)).toContainEqual({ type: "closedKan", consumed: ["9s", "9s", "9s", "9s"] });
+  });
+});
+
+describe("open kan", () => {
+  const CAN_KAN = "444m 1199p 19s SWPF";
+  const KAN_4M: Action = { type: "openKan", consumed: ["4m", "4m", "4m"] };
+  const before = () => eastThrows("4m", CAN_CHI, QUIET, CAN_KAN);
+  const after = () => applyAction(before(), KAN_4M);
+
+  it("is offered next to pon when you hold three", () => {
+    expect(before().callers).toEqual([3, 1]);
+    expect(legalActions(before())).toContainEqual(KAN_4M);
+    expect(legalActions(before())).toContainEqual({ type: "pon", consumed: ["4m", "4m"] });
+  });
+
+  it("is not offered when you only hold two", () => {
+    const state = eastThrows("4m", QUIET, QUIET, CAN_PON);
+    expect(legalActions(state).map((action) => action.type)).not.toContain("openKan");
+  });
+
+  it("makes a meld from three hand tiles and the discard", () => {
+    expect(after().hands[3]).toEqual(parseHand("1199p 19s SWPF"));
+    expect(after().melds[3]).toEqual([{ type: "openKan", called: "4m", consumed: ["4m", "4m", "4m"], from: 0 }]);
+    expect(after().discards[0]).toEqual([]);
+  });
+
+  it("gives the caller the turn, to draw a replacement first", () => {
+    expect(after().turn).toBe(3);
+    expect(after().callers).toEqual([]);
+    expect(after().phase).toBe("drawAfterKan");
+  });
+});
+
+describe("added kan", () => {
+  const ADD_E: Action = { type: "addedKan", tile: "E" };
+  const before = () => eastHolding("123m 456p 789s E C", { melds: [[ponOf("E")], [], [], []] });
+
+  it("is offered when you hold the fourth tile of your pon", () => {
+    expect(legalActions(before())).toContainEqual(ADD_E);
+  });
+
+  it("is not offered for somebody else's pon", () => {
+    const state = eastHolding("123m 456p 789s E CC 1s N", { melds: [[], [ponOf("E")], [], []] });
+    expect(legalActions(state).map((action) => action.type)).not.toContain("addedKan");
+  });
+
+  it("turns the pon into a kan, remembering who it was called from", () => {
+    const after = applyAction(before(), ADD_E);
+    expect(after.hands[0]).toEqual(parseHand("123m 456p 789s C"));
+    expect(after.melds[0]).toEqual([{ type: "addedKan", called: "E", consumed: ["E", "E", "E"], from: 2 }]);
+    expect(after.phase).toBe("drawAfterKan");
+    expect(after.turn).toBe(0);
+  });
+
+  it("keeps the melds in the same order", () => {
+    const state = eastHolding("123m 456p E C", { melds: [[ponOf("E"), ponOf("N")], [], [], []] });
+    const after = applyAction(state, ADD_E);
+    expect(after.melds[0]!.map((meld) => meld.type)).toEqual(["addedKan", "pon"]);
+  });
+
+  it("puts the added tile last, even a red five", () => {
+    const state = eastHolding("123m 456p 789s 0s C", { melds: [[ponOf("5s")], [], [], []] });
+    const after = applyAction(state, { type: "addedKan", tile: "5sr" });
+    expect(after.melds[0]).toEqual([{ type: "addedKan", called: "5s", consumed: ["5s", "5s", "5sr"], from: 2 }]);
+  });
+});
+
+describe("when you can't kan", () => {
+  const types = (state: RoundState) => legalActions(state).map((action) => action.type);
+  const fourKans = [[], [kanOf("1m"), kanOf("9m")], [kanOf("N")], [kanOf("P")]];
+
+  it("not on the very last tile, because nothing is left to refill the dead wall", () => {
+    expect(types(eastHolding("123m 456p 789s EEEE C", { liveWall: [] }))).not.toContain("closedKan");
+    const withPon = eastHolding("123m 456p 789s E C", { melds: [[ponOf("E")], [], [], []], liveWall: [] });
+    expect(types(withPon)).not.toContain("addedKan");
+  });
+
+  it("not a fifth kan in one round", () => {
+    expect(types(eastHolding("123m 456p 789s EEEE C", { melds: fourKans }))).not.toContain("closedKan");
+    const withPon = eastHolding("123m 456p 789s E C", { melds: [[ponOf("E")], ...fourKans.slice(1)] });
+    expect(types(withPon)).not.toContain("addedKan");
+    const threeOfThem = eastThrows("4m", "444m 1199p 19s SWPF", QUIET, QUIET, { melds: fourKans });
+    expect(types(threeOfThem)).toContain("pon");
+    expect(types(threeOfThem)).not.toContain("openKan");
+  });
+
+  it("not right after calling pon or chi", () => {
+    const state = eastThrows("4m", "44m 1199p EEEE SWP", QUIET, QUIET);
+    const after = applyAction(state, { type: "pon", consumed: ["4m", "4m"] });
+    expect(types(after)).not.toContain("closedKan");
+  });
+
+  // The table is built inside each test, so a half-finished applyAction only
+  // breaks the tests that need it.
+  const cases: [string, () => RoundState, Action][] = [
+    ["closed kan with only three", () => eastHolding(WINNING), { type: "closedKan", consumed: ["E", "E", "E"] }],
+    ["closed kan with tiles you don't have", () => eastHolding(WINNING), { type: "closedKan", consumed: ["E", "E", "E", "E"] }],
+    ["closed kan on the last tile", () => eastHolding("123m 456p 789s EEEE C", { liveWall: [] }), { type: "closedKan", consumed: ["E", "E", "E", "E"] }],
+    ["added kan without a pon", () => eastHolding(NOT_WINNING), { type: "addedKan", tile: "N" }],
+    ["open kan with only two", () => eastThrows("4m", QUIET, QUIET, CAN_PON), { type: "openKan", consumed: ["4m", "4m", "4m"] }],
+    [
+      "discarding before drawing the replacement",
+      () => applyAction(eastHolding("123m 456p 789s EEEE C"), { type: "closedKan", consumed: ["E", "E", "E", "E"] }),
+      { type: "discard", tile: "C" },
+    ],
+  ];
+
+  it.each(cases)("throws: %s", (_name, makeState, action) => {
+    const state = makeState();
+    expect(() => applyAction(state, action)).toThrow();
   });
 });

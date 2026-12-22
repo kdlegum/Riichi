@@ -2,8 +2,8 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { isWinningHand } from "./win.js";
-import { chiOptions, forbiddenDiscards, ponOptions, type Meld } from "./calls.js";
+import { isWinningHand, tileToIndex } from "./win.js";
+import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 
 export type RoundState = {
     hands: Tile[][]; // Seat 0 is East
@@ -11,7 +11,7 @@ export type RoundState = {
     liveWall: Tile[];
     deadWall: Tile[];
     turn: number;
-    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall";
+    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan";
     result: RoundResult | null;
     melds: Meld[][];
     callers: number[];
@@ -24,10 +24,21 @@ export type Action = { type: "draw" }
                    | { type: "tsumo" }
                    | { type: "pon", consumed: Tile[] }
                    | { type: "chi", consumed: Tile[] }
-                   | { type: "pass" };
+                   | { type: "pass" }
+                   | { type: "closedKan", consumed: Tile[] }
+                   | { type: "openKan", consumed: Tile[] }
+                   | { type: "addedKan", tile: Tile };
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" ? state.callers[0]! : state.turn;
+}
+
+function kanCount(state: RoundState): number {
+    return state.melds.flat().filter((meld) => meld.type !== "pon" && meld.type !== "chi").length;
+}
+
+function canKan(state: RoundState): boolean {
+    return state.liveWall.length > 0 && kanCount(state) < 4;
 }
 
 export function startRound(seed: number): RoundState {
@@ -62,6 +73,20 @@ function forbiddenNow(state: RoundState): Tile[] {
 
 export function applyAction(state: RoundState, action: Action): RoundState {
     if (action.type === "draw") {
+
+        if (state.phase === "drawAfterKan") {
+            const spot = kanCount(state) - 1; // the kan we just made is already counted
+            const hand = state.hands[state.turn]!;
+            return {
+                ...state,
+                hands: state.hands.with(state.turn, [...hand, state.deadWall[spot]!]),
+                // The last live tile joins the dead wall. We store it in the empty rinshan
+                // spot so that the dora indicators never move.
+                deadWall: state.deadWall.with(spot, state.liveWall.at(-1)!),
+                liveWall: state.liveWall.slice(0, -1),
+                phase: "discard",
+            };
+        }
 
         if (state.phase !== "draw") {
             throw new Error(`Cannot draw in phase ${state.phase}`);
@@ -151,7 +176,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             return { ...state, turn: next, phase: "draw", callers: [] };
         }
     }
-    if (action.type === "pon" || action.type === "chi") {
+    if (action.type === "pon" || action.type === "chi" || action.type === "openKan") {
         const isLegal = legalActions(state).some((a) =>
             "consumed" in a && a.type === action.type && a.consumed.join() === action.consumed.join());
         if (!isLegal) {
@@ -159,15 +184,14 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
         const seat = actingSeat(state);
         const pond = state.discards[state.turn]!;
-        const meld: Meld = { type: action.type, called: pond.at(-1)!, consumed: action.consumed, from: state.turn };
-
+        const meld: Meld = { type: action.type, called: pond.at(-1)!, consumed: action.consumed, from: state.turn }
         let hand = state.hands[seat]!;
         for (const tile of action.consumed) {
             hand = removeOneTile(hand, tile);
         }
         return {
             ...state,
-            phase: "discardAfterCall",
+            phase: action.type === "openKan" ? "drawAfterKan" : "discardAfterCall",
             hands: state.hands.with(seat, hand),
             melds: state.melds.with(seat, [...state.melds[seat]!, meld]),
             discards: state.discards.with(state.turn, pond.slice(0, -1)),
@@ -175,11 +199,49 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             turn: seat,
         };
     }
+    if (action.type === "closedKan") {
+        if (state.phase !== "discard" || !canKan(state)) {
+            throw new Error(`Cannot declare closed kan in phase ${state.phase} (or no more kans are allowed)`);
+        }
+        let hand = state.hands[state.turn]!;
+        const options = closedKanOptions(hand);
+        if (!options.some((o) => o.join() === action.consumed.join())) {
+            throw new Error(`Invalid closed kan: ${action.consumed}`);
+        }
+        for (const tile of action.consumed) {
+            hand = removeOneTile(hand, tile);
+        }
+        return {
+            ...state,
+            phase: "drawAfterKan",
+            hands: state.hands.with(state.turn, hand),
+            melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
+        }
+    }
+    if (action.type === "addedKan") {
+        const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
+        if (!isLegal) {
+            throw new Error(`Cannot add ${action.tile} to a pon`);
+        }
+        const melds = state.melds[state.turn]!.map((meld): Meld => {
+            if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.tile)) {
+                return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.tile] };
+            }
+            return meld; // the other melds stay as they are
+        });
+        const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
+        return {
+            ...state,
+            melds: state.melds.with(state.turn, melds),
+            hands: state.hands.with(state.turn, newHand),
+            phase: "drawAfterKan"
+        }
+    }
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
 export function legalActions(state: RoundState): Action[] {
-    if (state.phase === "draw") {
+    if (state.phase === "draw" || state.phase === "drawAfterKan") {
         return [{ type: "draw" }];
     }
     if (state.phase === "discard" || state.phase === "discardAfterCall") {
@@ -188,6 +250,15 @@ export function legalActions(state: RoundState): Action[] {
         if (state.phase === "discard" && isWinningHand(hand, state.melds[state.turn]!.length)) {
             actions.push({ type: "tsumo" });
         }
+        if (state.phase === "discard" && canKan(state)) {
+            for (const option of closedKanOptions(hand)) {
+                actions.push({ type: "closedKan", consumed: option });
+            }
+            for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
+                actions.push({ type: "addedKan", tile: option });
+            }
+        }
+
         const forbidden = forbiddenNow(state);
         const tilesSeen: Set<Tile> = new Set();
         for (const tile of hand) {
@@ -211,6 +282,11 @@ export function legalActions(state: RoundState): Action[] {
         for (const consumed of chiOptions(hand, tile)) {
             if ((seat - state.turn + 4) % 4 === 1) {
                 actions.push({ type: "chi", consumed });
+            }
+        }
+        if (canKan(state)) {
+            for (const consumed of openKanOptions(hand, tile)) {
+                actions.push({ type: "openKan", consumed });
             }
         }
         return actions;

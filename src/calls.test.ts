@@ -5,31 +5,56 @@
 //   pon   three of the same tile. From any player.
 //   chi   a run, like 456m. Only from the player just before you.
 //
-// (Kans get their own round of tests after this.)
+// A KAN is a set of four of the same tile. There are three kinds:
 //
-// The finished set is a MELD. It lies face up on the table and never changes:
+//   open kan     you hold three and somebody discards the fourth
+//   closed kan   you hold all four yourself, no discard needed
+//   added kan    you already have a pon, and add the fourth tile to it
+//
+// The finished set is a MELD. It lies face up on the table. There are two
+// shapes, because a closed kan has no called tile:
 //
 //   Meld = {
-//     type:     "chi" | "pon"
+//     type:     "chi" | "pon" | "openKan" | "addedKan"
 //     called:   Tile      the discard you took
-//     consumed: Tile[]    the two tiles from your own hand, in sortHand order
+//     consumed: Tile[]    the tiles from your own hand
 //     from:     number    the seat that discarded it
+//   } | {
+//     type:     "closedKan"
+//     consumed: Tile[]    all four tiles
 //   }
+//
+// consumed is in sortHand order, except that an added kan puts the added tile
+// last: a pon with consumed [5m, 5mr] becomes [5m, 5mr, 5m].
 //
 // "called" and "consumed" are separate because the difference matters later:
 // for drawing the sideways tile, for fu, and for talking to Miai (its MJAI
 // format also says "consumed").
 //
-// Three small functions, none of which know about turns or rounds:
+// Small functions, none of which know about turns or rounds:
 //
 //   ponOptions(hand, tile)    every pair from the hand that could pon this tile
 //   chiOptions(hand, tile)    every pair from the hand that could chi this tile
 //   forbiddenDiscards(meld)   what you may NOT discard right after this call
 //
+//   meldTiles(meld)                every tile in a meld
+//   closedKanOptions(hand)         every set of four in the hand
+//   openKanOptions(hand, tile)     the three tiles that could kan this discard
+//   addedKanOptions(hand, melds)   every hand tile that fits one of the pons
+//
 // There can be several options because of red fives: ponning a 5m while you
 // hold 5m 5m 5mr means choosing whether to show the red one.
 import { describe, expect, it } from "vitest";
-import { chiOptions, forbiddenDiscards, ponOptions, type Meld } from "./calls.js";
+import {
+  addedKanOptions,
+  chiOptions,
+  closedKanOptions,
+  forbiddenDiscards,
+  meldTiles,
+  openKanOptions,
+  ponOptions,
+  type Meld,
+} from "./calls.js";
 import { parseHand } from "./hand.js";
 import type { Tile } from "./tiles.js";
 
@@ -136,5 +161,79 @@ describe("forbiddenDiscards", () => {
     sameItems(forbiddenDiscards(chi("5sr", ["4s", "6s"])), ["5s", "5sr"]);
     sameItems(forbiddenDiscards(chi("2p", ["3p", "4p"])), ["2p", "5p", "5pr"]);
     sameItems(forbiddenDiscards(chi("8p", ["6p", "7p"])), ["8p", "5p", "5pr"]);
+  });
+});
+
+describe("meldTiles", () => {
+  it("is the called tile and the ones from your hand", () => {
+    sameItems(meldTiles({ type: "chi", called: "4m", consumed: ["5m", "6m"], from: 0 }), ["4m", "5m", "6m"]);
+    sameItems(meldTiles({ type: "openKan", called: "E", consumed: ["E", "E", "E"], from: 2 }), ["E", "E", "E", "E"]);
+  });
+
+  it("is just the ones from your hand for a closed kan", () => {
+    sameItems(meldTiles({ type: "closedKan", consumed: ["E", "E", "E", "E"] }), ["E", "E", "E", "E"]);
+  });
+});
+
+describe("forbiddenDiscards after a kan", () => {
+  it("is nothing for a closed kan, because nothing was swapped", () => {
+    expect(forbiddenDiscards({ type: "closedKan", consumed: ["E", "E", "E", "E"] })).toEqual([]);
+  });
+});
+
+describe("closedKanOptions", () => {
+  it("finds four of the same tile", () => {
+    expect(closedKanOptions(parseHand("123m EEEE"))).toEqual([["E", "E", "E", "E"]]);
+  });
+
+  it("is empty with only three", () => {
+    expect(closedKanOptions(parseHand("123m EEE"))).toEqual([]);
+  });
+
+  it("finds every set of four", () => {
+    sameItems(closedKanOptions(parseHand("1111m 9999s EE")), [["1m", "1m", "1m", "1m"], ["9s", "9s", "9s", "9s"]]);
+  });
+
+  it("counts the red five, and puts it last whatever order the hand is in", () => {
+    expect(closedKanOptions(["5mr", "5m", "1p", "5m", "5m"])).toEqual([["5m", "5m", "5m", "5mr"]]);
+  });
+});
+
+describe("openKanOptions", () => {
+  it("needs three of the same tile in your hand", () => {
+    expect(openKanOptions(parseHand("EEE 123m"), "E")).toEqual([["E", "E", "E"]]);
+    expect(openKanOptions(parseHand("EE 123m"), "E")).toEqual([]);
+  });
+
+  it("counts the red five, and puts it last whatever order the hand is in", () => {
+    expect(openKanOptions(["5pr", "1m", "5p", "5p"], "5p")).toEqual([["5p", "5p", "5pr"]]);
+    expect(openKanOptions(["5p", "5p", "5p"], "5pr")).toEqual([["5p", "5p", "5p"]]);
+  });
+});
+
+describe("addedKanOptions", () => {
+  const pon = (tile: Tile): Meld => ({ type: "pon", called: tile, consumed: [tile, tile], from: 1 });
+
+  it("finds the hand tile that matches a pon", () => {
+    expect(addedKanOptions(parseHand("123m E"), [pon("E")])).toEqual(["E"]);
+  });
+
+  it("is empty when the fourth tile isn't in your hand", () => {
+    expect(addedKanOptions(parseHand("123m S"), [pon("E")])).toEqual([]);
+    expect(addedKanOptions(parseHand("123m E"), [])).toEqual([]);
+  });
+
+  it("finds one for each pon", () => {
+    sameItems(addedKanOptions(parseHand("9s E"), [pon("E"), pon("9s")]), ["E", "9s"]);
+  });
+
+  it("matches a red five with plain ones", () => {
+    expect(addedKanOptions(parseHand("0s 1m"), [pon("5s")])).toEqual(["5sr"]);
+  });
+
+  it("does not work on a chi, or on a kan you already have", () => {
+    const chi: Meld = { type: "chi", called: "4m", consumed: ["5m", "6m"], from: 3 };
+    const kan: Meld = { type: "closedKan", consumed: ["E", "E", "E", "E"] };
+    expect(addedKanOptions(parseHand("4m 5m E"), [chi, kan])).toEqual([]);
   });
 });
