@@ -73,20 +73,20 @@ function forbiddenNow(state: RoundState): Tile[] {
 
 export function applyAction(state: RoundState, action: Action): RoundState {
     if (action.type === "draw") {
+
         if (state.phase === "drawAfterKan") {
-        const spot = kanCount(state) - 1; // the kan we just made is already counted
-        const hand = state.hands[state.turn]!;
-        return {
-            ...state,
-            // hands: add state.deadWall[spot]! to the end of the hand
-            hands: state.hands.with(state.turn, [...hand, state.deadWall[spot]!]),
-            // deadWall: put state.liveWall.at(-1)! in that same spot
-            deadWall: state.deadWall.with(spot, state.liveWall.at(-1)!),
-            // liveWall: lose its last tile
-            liveWall: state.liveWall.slice(0, -1),
-            phase: "discard"
-        };
-}
+            const spot = kanCount(state) - 1; // the kan we just made is already counted
+            const hand = state.hands[state.turn]!;
+            return {
+                ...state,
+                hands: state.hands.with(state.turn, [...hand, state.deadWall[spot]!]),
+                // The last live tile joins the dead wall. We store it in the empty rinshan
+                // spot so that the dora indicators never move.
+                deadWall: state.deadWall.with(spot, state.liveWall.at(-1)!),
+                liveWall: state.liveWall.slice(0, -1),
+                phase: "discard",
+            };
+        }
 
         if (state.phase !== "draw") {
             throw new Error(`Cannot draw in phase ${state.phase}`);
@@ -201,7 +201,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
     }
     if (action.type === "closedKan") {
         if (state.phase !== "discard" || !canKan(state)) {
-            throw new Error(`Cannot declare closed kan in phase ${state.phase} or no kan is available`);
+            throw new Error(`Cannot declare closed kan in phase ${state.phase} (or no more kans are allowed)`);
         }
         let hand = state.hands[state.turn]!;
         const options = closedKanOptions(hand);
@@ -219,29 +219,24 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
     }
     if (action.type === "addedKan") {
-    const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
-    if (!isLegal) {
-        throw new Error(`Cannot add ${action.tile} to a pon`);
-    }
-    const melds = state.melds[state.turn]!.map((meld): Meld => {
-        if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.tile)) {
-            // return a copy of the meld with type "addedKan"
-            // and action.tile at the end of consumed
-            return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.tile] };
+        const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
+        if (!isLegal) {
+            throw new Error(`Cannot add ${action.tile} to a pon`);
         }
-        return meld; // the other melds stay as they are
-    });
-    // return the new state: the tile leaves the hand, the new melds,
-    // and phase "drawAfterKan"
-    const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
-    return {
-        ...state,
-        melds: state.melds.with(state.turn, melds),
-        hands: state.hands.with(state.turn, newHand),
-        phase: "drawAfterKan"
+        const melds = state.melds[state.turn]!.map((meld): Meld => {
+            if (meld.type === "pon" && tileToIndex(meld.called) === tileToIndex(action.tile)) {
+                return { ...meld, type: "addedKan", consumed: [...meld.consumed, action.tile] };
+            }
+            return meld; // the other melds stay as they are
+        });
+        const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
+        return {
+            ...state,
+            melds: state.melds.with(state.turn, melds),
+            hands: state.hands.with(state.turn, newHand),
+            phase: "drawAfterKan"
+        }
     }
-}
-
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
