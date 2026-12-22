@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Riichi feel test</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #123c33; }
+      /* Stop the browser scrolling, zooming or selecting text when you touch the table. */
+      body { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+      canvas { display: block; }
+      #hud { position: fixed; top: 10px; left: max(10px, env(safe-area-inset-left)); font: 13px/1.4 monospace; color: #cfe6dc; pointer-events: none; }
+      #buttons { position: fixed; top: 10px; right: max(10px, env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
+      button { font: 600 14px system-ui, sans-serif; padding: 11px 14px; border: 0; border-radius: 8px; background: #e8c468; color: #22332d; touch-action: manipulation; }
+      #rotate { display: none; }
+      @media (orientation: portrait) and (max-width: 700px) {
+        #rotate { display: grid; place-items: center; position: fixed; inset: 0; background: #123c33; color: #fff; font: 20px system-ui, sans-serif; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud"></div>
+    <div id="buttons">
+      <button id="fullscreen">Fullscreen</button>
+      <button id="riichi">Riichi!</button>
+      <button id="tsumo" hidden>Tsumo</button>
+      <button id="again" hidden>Next round</button>
+    </div>
+    <div id="rotate">Turn your phone sideways</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
