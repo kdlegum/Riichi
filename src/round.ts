@@ -3,7 +3,7 @@ import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { isWinningHand } from "./win.js";
-import { chiOptions, closedKanOptions, forbiddenDiscards, ponOptions, type Meld } from "./calls.js";
+import { chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 
 export type RoundState = {
     hands: Tile[][]; // Seat 0 is East
@@ -25,7 +25,8 @@ export type Action = { type: "draw" }
                    | { type: "pon", consumed: Tile[] }
                    | { type: "chi", consumed: Tile[] }
                    | { type: "pass" }
-                   | { type: "closedKan", consumed: Tile[] };
+                   | { type: "closedKan", consumed: Tile[] }
+                   | { type: "openKan", consumed: Tile[] };
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" ? state.callers[0]! : state.turn;
@@ -171,7 +172,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             return { ...state, turn: next, phase: "draw", callers: [] };
         }
     }
-    if (action.type === "pon" || action.type === "chi") {
+    if (action.type === "pon" || action.type === "chi" || action.type === "openKan") {
         const isLegal = legalActions(state).some((a) =>
             "consumed" in a && a.type === action.type && a.consumed.join() === action.consumed.join());
         if (!isLegal) {
@@ -179,15 +180,14 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
         const seat = actingSeat(state);
         const pond = state.discards[state.turn]!;
-        const meld: Meld = { type: action.type, called: pond.at(-1)!, consumed: action.consumed, from: state.turn };
-
+        const meld: Meld = { type: action.type, called: pond.at(-1)!, consumed: action.consumed, from: state.turn }
         let hand = state.hands[seat]!;
         for (const tile of action.consumed) {
             hand = removeOneTile(hand, tile);
         }
         return {
             ...state,
-            phase: "discardAfterCall",
+            phase: action.type === "openKan" ? "drawAfterKan" : "discardAfterCall",
             hands: state.hands.with(seat, hand),
             melds: state.melds.with(seat, [...state.melds[seat]!, meld]),
             discards: state.discards.with(state.turn, pond.slice(0, -1)),
@@ -258,6 +258,9 @@ export function legalActions(state: RoundState): Action[] {
             if ((seat - state.turn + 4) % 4 === 1) {
                 actions.push({ type: "chi", consumed });
             }
+        }
+        for (const consumed of openKanOptions(hand, tile)) {
+            actions.push({ type: "openKan", consumed });
         }
         return actions;
     }

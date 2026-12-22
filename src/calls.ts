@@ -28,6 +28,14 @@ export function ponOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
     return options;
 }
 
+export function openKanOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
+    const matches = hand.filter((t) => tileToIndex(t) === tileToIndex(tile));
+    if (matches.length === 3) {
+        return [sortHand(matches)];
+    }
+    return [];
+}
+
 // offset 1 from 4m is 5m: gives [], ["5m"], ["5mr"] or ["5m", "5mr"]
 function neighbours(hand: readonly Tile[], tile: Tile, offset: number): Tile[] {
     const index = tileToIndex(tile) + offset;
