@@ -85,7 +85,8 @@ function lastDiscard(state: RoundState): Tile {
 }
 
 function canRon(state: RoundState, seat: number): boolean {
-    return isFuriten(state, seat) ? false : isWinningHand([...state.hands[seat]!, lastDiscard(state)], state.melds[seat]!.length);
+    const hand = [...state.hands[seat]!, lastDiscard(state)];
+    return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -181,7 +182,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             ...state,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
-            passedRon: state.passedRon.with(actingSeat(state), false)
+            passedRon: state.passedRon.with(state.turn, false),
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
@@ -216,9 +217,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
 
     if (action.type === "pass") {
         if (state.phase === "ron") {
-            const newPassedRon = [...state.passedRon];
-            newPassedRon[actingSeat(state)] = true;
-            return nextRonAnswer({...state, passedRon: newPassedRon});
+            return nextRonAnswer({ ...state, passedRon: state.passedRon.with(actingSeat(state), true) });
         }
         if (state.phase !== "call") {
             throw new Error(`Cannot pass in phase ${state.phase}`);
@@ -299,9 +298,6 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (state.phase !== "ron") {
             throw new Error(`Cannot declare ron in phase ${state.phase}`);
         }
-        if (isFuriten(state, actingSeat(state))) {
-            throw new Error(`Cannot declare ron while in furiten`);
-        }
         return nextRonAnswer({ ...state, winners: [...state.winners, actingSeat(state)] });
     }
 
@@ -366,32 +362,22 @@ export function legalActions(state: RoundState): Action[] {
     return [];
 }
 
+// Every tile this seat has thrown: their pond, plus the ones that were called.
+// A red five comes back as a plain five.
 function allDiscardTiles(state: RoundState, seat: number): Tile[] {
-    // All tiles in their river, + all tiles that were chii/pon/kanned from them
-    // Red 5 === normal 5
-    let discardedTiles: number[] = [];
-    let riverAsIndexes = state.discards[seat]?.map(tile => tileToIndex(tile));
-    discardedTiles = [...new Set(riverAsIndexes)];
-    
-    const allMelds = state.melds.flat()
-    
-    for (const meld of allMelds) {
+    const thrown = [...state.discards[seat]!];
+    for (const meld of state.melds.flat()) {
         if (meld.type !== "closedKan" && meld.from === seat) {
-            discardedTiles.push(tileToIndex(meld.called));
+            thrown.push(meld.called);
         }
     }
-    return discardedTiles.map(indexToTile);
+    return thrown.map((tile) => indexToTile(tileToIndex(tile)));
 }
 
 export function isFuriten(state: RoundState, seat: number): boolean {
     if (state.passedRon[seat]) {
         return true;
     }
-    const handWaits = waits(state.hands[seat]!, state.melds[seat]!.length)
-    for (const wait of handWaits) {
-        if (allDiscardTiles(state, seat).includes(wait)) {
-            return true;
-        }
-    }
-    return false;
+    const thrown = allDiscardTiles(state, seat);
+    return waits(state.hands[seat]!, state.melds[seat]!.length).some((wait) => thrown.includes(wait));
 }

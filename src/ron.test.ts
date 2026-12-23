@@ -262,6 +262,19 @@ describe("furiten: tiles you threw yourself", () => {
     expect(state.phase).toBe("draw");
   });
 
+  it("counts it whoever called it, even the player discarding now", () => {
+    const chi: Meld = { type: "chi", called: "1m", consumed: ["2m", "3m"], from: 2 };
+    const pon: Meld = { type: "pon", called: "1m", consumed: ["1m", "1m"], from: 2 };
+    expect(eastThrows("4m", QUIET, WAITS_14M, QUIET, { melds: [[pon], [], [], []] }).phase).toBe("draw");
+    expect(eastThrows("4m", "1199p 19s SWPF", WAITS_14M, QUIET, { melds: [[], [chi], [], []] }).phase).toBe("draw");
+  });
+
+  it("treats a called red five as a plain five", () => {
+    const pon: Meld = { type: "pon", called: "5mr", consumed: ["5m", "5m"], from: 2 };
+    const state = eastThrows("5m", QUIET, "34m 456p 789s SSS 55s", "1199p 19s SWPF", { melds: [[], [], [], [pon]] });
+    expect(isFuriten(state, 2)).toBe(true);
+  });
+
   it("does not count tiles that other people threw", () => {
     const chi: Meld = { type: "chi", called: "1m", consumed: ["2m", "3m"], from: 2 };
     const state = eastThrows("4m", QUIET, QUIET, WAITS_14M.replace("SSS", ""), {
