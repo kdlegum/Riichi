@@ -36,6 +36,7 @@ for (const action of log) {
   } else if (action.type === "addedKan") {
     console.log(`${seats[seat]}  ADDED KAN ${action.tile}`);
   }
+  if (action.type === "ron") console.log(`${seats[seat]}  RON`);
   state = next;
 }
 
@@ -46,6 +47,11 @@ const { result } = final;
 if (result?.type === "tsumo") {
   const { winner } = result;
   console.log(`\n${seats[winner]!.trim()} wins by tsumo: ${formatSeat(final.hands[winner]!, final.melds[winner]!)}`);
+} else if (result?.type === "ron") {
+  for (const winner of result.winners) {
+    const hand = formatSeat(final.hands[winner]!, final.melds[winner]!);
+    console.log(`\n${seats[winner]!.trim()} wins by ron on ${seats[result.from]!.trim()}'s ${result.tile}: ${hand}`);
+  }
 } else {
   console.log("\nThe wall ran out. Nobody won.");
 }

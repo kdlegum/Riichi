@@ -142,3 +142,14 @@ function canFormSets(tileArray: number[]): boolean {
 export function isWinningHand(hand: readonly Tile[], meldCount: number = 0): boolean {
     return meldCount === 0 ? isSevenPairs(hand) || isThirteenOrphans(hand) || isStandardWin(hand) : isStandardWin(hand, meldCount);
 }
+
+export function waits(hand: readonly Tile[], meldCount: number = 0): Tile[] {
+    const found: Tile[] = [];
+    for (const tile of TILE_KINDS) {
+        // would hand + tile be a winning hand? push tile
+        if (isWinningHand([...hand, tile], meldCount)) {
+            found.push(tile);
+        }
+    }
+    return found;
+}

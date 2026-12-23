@@ -2,8 +2,9 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { isWinningHand, tileToIndex } from "./win.js";
+import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
+
 
 export type RoundState = {
     hands: Tile[][]; // Seat 0 is East
@@ -11,13 +12,17 @@ export type RoundState = {
     liveWall: Tile[];
     deadWall: Tile[];
     turn: number;
-    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan";
+    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan" | "ron";
     result: RoundResult | null;
     melds: Meld[][];
     callers: number[];
+    winners: number[];
+    passedRon: boolean[];
 }
 
-export type RoundResult = { type: "tsumo", winner: number } | { type: "exhaustiveDraw" };
+export type RoundResult = { type: "tsumo", winner: number } 
+                        | { type: "ron", winners: number[], from: number, tile: Tile } 
+                        | { type: "exhaustiveDraw" };
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -27,10 +32,11 @@ export type Action = { type: "draw" }
                    | { type: "pass" }
                    | { type: "closedKan", consumed: Tile[] }
                    | { type: "openKan", consumed: Tile[] }
-                   | { type: "addedKan", tile: Tile };
+                   | { type: "addedKan", tile: Tile }
+                   | { type: "ron"};
 
 export function actingSeat(state: RoundState): number {
-    return state.phase === "call" ? state.callers[0]! : state.turn;
+    return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
 }
 
 function kanCount(state: RoundState): number {
@@ -54,6 +60,8 @@ export function startRound(seed: number): RoundState {
         result: null,
         melds: [[], [], [], []],
         callers: [],
+        winners: [],
+        passedRon: [false, false, false, false]
     };
 }
 
@@ -69,6 +77,60 @@ function removeOneTile(hand: readonly Tile[], tile: Tile): Tile[] {
 function forbiddenNow(state: RoundState): Tile[] {
     if (state.phase !== "discardAfterCall") return [];
     return forbiddenDiscards(state.melds[state.turn]!.at(-1)!);
+}
+
+// The tile that was just thrown. During "ron" and "call", it's the one on offer.
+function lastDiscard(state: RoundState): Tile {
+    return state.discards[state.turn]!.at(-1)!;
+}
+
+function canRon(state: RoundState, seat: number): boolean {
+    const hand = [...state.hands[seat]!, lastDiscard(state)];
+    return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
+}
+
+// Nobody won on the last discard, so what happens next?
+function afterNoRon(state: RoundState): RoundState {
+    if (state.liveWall.length === 0) {
+        return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw" } };
+    }
+
+    const tile = lastDiscard(state);
+    const next = (state.turn + 1) % 4;
+    const callers: number[] = [];
+    for (const offset of [1, 2, 3]) {
+        const seat = (state.turn + offset) % 4;
+        // if this seat can pon the tile, push it
+        if (ponOptions(state.hands[seat]!, tile).length > 0) {
+            callers.push(seat);
+        }
+    }
+    // if `next` can chi the tile and isn't in callers already, push it
+    if (chiOptions(state.hands[next]!, tile).length > 0 && !callers.includes(next)) {
+        callers.push(next);
+    }
+
+    if (callers.length > 0) {
+        return { ...state, phase: "call", callers };
+    }
+    return { ...state, turn: next, phase: "draw", callers: [] };
+}
+
+// callers[0] has just said ron (and is in winners) or pass. Who's next?
+function nextRonAnswer(state: RoundState): RoundState {
+    const callers = state.callers.slice(1);
+    if (callers.length > 0) {
+        return { ...state, callers };
+    }
+    if (state.winners.length > 0) {
+        return {
+            ...state,
+            phase: "over",
+            callers: [],
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: lastDiscard(state) },
+        };
+    }
+    return afterNoRon(state);
 }
 
 export function applyAction(state: RoundState, action: Action): RoundState {
@@ -120,30 +182,21 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             ...state,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
+            passedRon: state.passedRon.with(state.turn, false),
         };
-        if (state.liveWall.length === 0) {
-            return { ...afterDiscard, phase: "over", result: { type: "exhaustiveDraw" } };
-        }
 
-        const next = (state.turn + 1) % 4;
+        // Who can win on this tile? They get asked before anyone can call it.
         const callers: number[] = [];
-
         for (const offset of [1, 2, 3]) {
             const seat = (state.turn + offset) % 4;
-            // if this seat can pon action.tile, push it
-            if (ponOptions(state.hands[seat]!, action.tile).length > 0) {
+            if (canRon(afterDiscard, seat)) {
                 callers.push(seat);
             }
         }
-        // if `next` can chi action.tile and isn't in callers already, push it
-        if (chiOptions(state.hands[next]!, action.tile).length > 0 && !callers.includes(next)) {
-            callers.push(next);
-        }
-
         if (callers.length > 0) {
-            return { ...afterDiscard, phase: "call", callers };
+            return { ...afterDiscard, phase: "ron", callers };
         }
-        return { ...afterDiscard, turn: next, phase: "draw" };
+        return afterNoRon(afterDiscard);
     }
     if (action.type === "tsumo") {
 
@@ -163,6 +216,9 @@ export function applyAction(state: RoundState, action: Action): RoundState {
     }
 
     if (action.type === "pass") {
+        if (state.phase === "ron") {
+            return nextRonAnswer({ ...state, passedRon: state.passedRon.with(actingSeat(state), true) });
+        }
         if (state.phase !== "call") {
             throw new Error(`Cannot pass in phase ${state.phase}`);
         }
@@ -237,6 +293,14 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             phase: "drawAfterKan"
         }
     }
+
+    if (action.type === "ron") {
+        if (state.phase !== "ron") {
+            throw new Error(`Cannot declare ron in phase ${state.phase}`);
+        }
+        return nextRonAnswer({ ...state, winners: [...state.winners, actingSeat(state)] });
+    }
+
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
@@ -291,5 +355,29 @@ export function legalActions(state: RoundState): Action[] {
         }
         return actions;
     }
+    if (state.phase === "ron") {
+        return [{ type: "ron" }, { type: "pass"}];
+    }
+
     return [];
+}
+
+// Every tile this seat has thrown: their pond, plus the ones that were called.
+// A red five comes back as a plain five.
+function allDiscardTiles(state: RoundState, seat: number): Tile[] {
+    const thrown = [...state.discards[seat]!];
+    for (const meld of state.melds.flat()) {
+        if (meld.type !== "closedKan" && meld.from === seat) {
+            thrown.push(meld.called);
+        }
+    }
+    return thrown.map((tile) => indexToTile(tileToIndex(tile)));
+}
+
+export function isFuriten(state: RoundState, seat: number): boolean {
+    if (state.passedRon[seat]) {
+        return true;
+    }
+    const thrown = allDiscardTiles(state, seat);
+    return waits(state.hands[seat]!, state.melds[seat]!.length).some((wait) => thrown.includes(wait));
 }

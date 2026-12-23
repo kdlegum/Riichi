@@ -17,7 +17,7 @@
 // (the one that needs recursion), then isWinningHand.
 import { describe, expect, it } from "vitest";
 import { parseHand } from "./hand.js";
-import { isSevenPairs, isStandardWin, isThirteenOrphans, isWinningHand } from "./win.js";
+import { isSevenPairs, isStandardWin, isThirteenOrphans, isWinningHand, waits } from "./win.js";
 
 const h = parseHand;
 
@@ -184,5 +184,51 @@ describe("with melds", () => {
     expect(isWinningHand(h("1133m 5577p 99s E"), 1)).toBe(false);
     expect(isWinningHand(h("1133m 5577p 99s EENN"), 1)).toBe(false);
     expect(isWinningHand(h("19m 19p 19s ESWNPFC 1m"), 1)).toBe(false);
+  });
+});
+
+// ------------------------------------------------- step 6: waits ----
+//
+// waits(hand, meldCount) takes a hand that is one tile SHORT of winning (13
+// tiles, or 3 fewer for each meld) and returns every kind of tile that would
+// complete it, in TILE_KINDS order. An empty list means the hand isn't tenpai.
+// A five you're waiting for is always listed as the plain one.
+//
+// This is only about the SHAPE of the hand. A wait is listed even if no copies
+// are left to draw, because all four are in ponds, melds or your own hand.
+// Counting how many are left is a separate job, for later.
+describe("waits", () => {
+  it("finds both ends of an open run", () => {
+    expect(waits(h("23m 456p 789s EEE 55s"))).toEqual(["1m", "4m"]);
+  });
+
+  it("finds either pair to become a triplet", () => {
+    expect(waits(h("11m 456p 789s EEE 55s"))).toEqual(["1m", "5s"]);
+  });
+
+  it("finds a single tile waiting for its pair", () => {
+    expect(waits(h("123m 456p 789s EEE C"))).toEqual(["C"]);
+  });
+
+  it("is empty when the hand isn't one tile away", () => {
+    expect(waits(h("1199m 1199p 19s SWP"))).toEqual([]);
+  });
+
+  it("finds all nine waits of nine gates", () => {
+    expect(waits(h("1112345678999m"))).toEqual(["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m", "9m"]);
+  });
+
+  it("works for seven pairs and thirteen orphans", () => {
+    expect(waits(h("1133m 5577p 99s EE N"))).toEqual(["N"]);
+    expect(waits(h("19m 19p 19s ESWNPFC"))).toHaveLength(13);
+  });
+
+  it("works with melds", () => {
+    expect(waits(h("23m 456p 789s 55s"), 1)).toEqual(["1m", "4m"]);
+    expect(waits(h("C"), 4)).toEqual(["C"]);
+  });
+
+  it("lists a wait even when you hold all four copies yourself", () => {
+    expect(waits(h("1111m 234p 567s 789s"))).toEqual(["1m"]);
   });
 });
