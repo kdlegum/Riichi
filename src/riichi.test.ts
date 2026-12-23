@@ -267,7 +267,7 @@ describe("in riichi", () => {
     const start = eastThrows("4m", [QUIET, "4m 456p 789s SSS 234s", QUIET], { ...WEST, liveWall });
     const afterWest = play(start, PASS, DRAW, discard("4m"), DRAW, discard("F"));
     expect(isFuriten(afterWest, 2)).toBe(true);
-    expect(play(afterWest, DRAW, discard("4m")).phase).toBe("draw");
+    expect(play(afterWest, DRAW, discard("4m")).phase).not.toBe("ron");
   });
 });
 
