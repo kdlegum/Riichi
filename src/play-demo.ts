@@ -25,9 +25,9 @@ for (const action of log) {
   const seat = actingSeat(state);
   const next = applyAction(state, action);
   const table = formatSeat(next.hands[seat]!, next.melds[seat]!);
-  if (action.type === "discard") {
+  if (action.type === "discard" || action.type === "riichi") {
     const drew = state.phase === "discard" ? `drew ${state.hands[seat]!.at(-1)!.padEnd(3)}` : "        ";
-    console.log(`${seats[seat]}  ${drew}  threw ${action.tile.padEnd(3)}  ${table}`);
+    console.log(`${seats[seat]}  ${drew}  threw ${action.tile.padEnd(3)}  ${table}${action.type === "riichi" ? "  RIICHI" : ""}`);
   } else if (action.type === "pon" || action.type === "chi" || action.type === "openKan") {
     const name = action.type === "openKan" ? "KAN" : action.type.toUpperCase();
     console.log(`${seats[seat]}  ${name} ${state.discards[state.turn]!.at(-1)!} from ${seats[state.turn]!.trim()}`);
