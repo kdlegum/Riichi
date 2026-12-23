@@ -7,8 +7,9 @@
 // You may declare riichi if:
 //   - your hand is closed: no pon, chi, open kan or added kan (a closed kan is fine)
 //   - the tile you throw leaves you tenpai
-//   - there are at least 4 tiles left in the live wall
-// Being furiten doesn't stop you. You just can't ron.
+//   - you have at least one more draw coming: 4 or more tiles in the live wall
+// Nothing else matters. You may riichi when furiten (you just can't ron), and
+// even when every tile you're waiting for is already gone.
 // (You also need 1000 points. There are no points until step 8.)
 //
 // Once you're in riichi:
@@ -111,9 +112,10 @@ describe("riichi options", () => {
     expect(options("123m 456p 789s 5s N", [KAN_W])).toEqual(["5s", "N"]);
   });
 
-  it("does not count waiting only for a tile you hold all four of", () => {
-    // Throwing the N would leave 1111m 234p 567s 789s, waiting for a fifth 1m.
-    expect(options("1111m 234p 567s 789s N")).toEqual(["1m"]);
+  it("counts a wait even when you hold all four copies yourself", () => {
+    // Throwing the N leaves 1111m 234p 567s 789s, waiting for a fifth 1m.
+    // You can never win, but you're still allowed to riichi.
+    expect(options("1111m 234p 567s 789s N")).toEqual(["1m", "N"]);
   });
 });
 
