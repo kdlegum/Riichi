@@ -73,7 +73,7 @@
 // Filling the same spot means nothing else in the dead wall ever moves, which
 // will matter for the dora indicators in step 6.
 //
-// Not in this step: ron, riichi, dora, scoring. They come later.
+// Ron and furiten have their own spec, in ron.test.ts.
 import { describe, expect, it } from "vitest";
 import { deal } from "./deal.js";
 import { parseHand } from "./hand.js";
@@ -443,12 +443,16 @@ describe("applyAction: illegal moves throw an error", () => {
   });
 });
 
+/** East has just called a 4m, and that completed the hand. */
+const completedByCall = () => {
+  const chi: Meld = { type: "chi", called: "4m", consumed: ["5m", "6m"], from: 3 };
+  return eastHolding("789p 123s EEE FF", { phase: "discardAfterCall", melds: [[chi], [], [], []] });
+};
+
 describe("applyAction: illegal calls throw an error", () => {
   const chiOrPon = () => eastThrows("4m", CAN_CHI, QUIET, CAN_PON);
   const justCalled = () =>
     applyAction(eastThrows("4m", "4456m 789p 123s EEE", QUIET, QUIET), { type: "chi", consumed: ["5m", "6m"] });
-  const completedByCall = () =>
-    applyAction(eastThrows("4m", "56m 789p 123s EEE FF", QUIET, QUIET), { type: "chi", consumed: ["5m", "6m"] });
 
   // The table is built inside each test, so a half-finished applyAction only
   // breaks the tests that need it.
@@ -540,9 +544,7 @@ describe("legalActions", () => {
   });
 
   it("does not offer tsumo right after a call, even with a complete hand", () => {
-    const state = eastThrows("4m", "56m 789p 123s EEE FF", QUIET, QUIET);
-    const after = applyAction(state, { type: "chi", consumed: ["5m", "6m"] });
-    expect(legalActions(after)).not.toContainEqual({ type: "tsumo" });
+    expect(legalActions(completedByCall())).not.toContainEqual({ type: "tsumo" });
   });
 
   it("is empty once the round is over", () => {
