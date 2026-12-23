@@ -4,6 +4,7 @@ import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
+import { removeOneTile } from "./hand.js"
 
 
 export type RoundState = {
@@ -65,13 +66,7 @@ export function startRound(seed: number): RoundState {
     };
 }
 
-function removeOneTile(hand: readonly Tile[], tile: Tile): Tile[] {
-    const index = hand.indexOf(tile);
-    if (index === -1) {
-        throw new Error(`Tile ${tile} not found in hand`);
-    }
-    return [...hand.slice(0, index), ...hand.slice(index + 1)];
-}
+
 
 // tiles the current player may not throw (only matters right after a call)
 function forbiddenNow(state: RoundState): Tile[] {

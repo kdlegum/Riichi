@@ -115,3 +115,11 @@ export function parseHand(handString: string): Tile[] {
     return hand;
 
 }
+
+export function removeOneTile(hand: readonly Tile[], tile: Tile): Tile[] {
+    const index = hand.indexOf(tile);
+    if (index === -1) {
+        throw new Error(`Tile ${tile} not found in hand`);
+    }
+    return [...hand.slice(0, index), ...hand.slice(index + 1)];
+}
