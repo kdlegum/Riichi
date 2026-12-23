@@ -194,7 +194,9 @@ describe("with melds", () => {
 // complete it, in TILE_KINDS order. An empty list means the hand isn't tenpai.
 // A five you're waiting for is always listed as the plain one.
 //
-// You can't wait for a fifth copy: a tile you already hold four of never counts.
+// This is only about the SHAPE of the hand. A wait is listed even if no copies
+// are left to draw, because all four are in ponds, melds or your own hand.
+// Counting how many are left is a separate job, for later.
 describe("waits", () => {
   it("finds both ends of an open run", () => {
     expect(waits(h("23m 456p 789s EEE 55s"))).toEqual(["1m", "4m"]);
@@ -226,7 +228,7 @@ describe("waits", () => {
     expect(waits(h("C"), 4)).toEqual(["C"]);
   });
 
-  it("never waits for a fifth copy", () => {
-    expect(waits(h("1111m 234p 567s 789s"))).toEqual([]);
+  it("lists a wait even when you hold all four copies yourself", () => {
+    expect(waits(h("1111m 234p 567s 789s"))).toEqual(["1m"]);
   });
 });
