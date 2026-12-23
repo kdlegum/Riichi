@@ -2,7 +2,7 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { isWinningHand, tileToIndex } from "./win.js";
+import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 
 
@@ -85,7 +85,7 @@ function lastDiscard(state: RoundState): Tile {
 }
 
 function canRon(state: RoundState, seat: number): boolean {
-    return isWinningHand([...state.hands[seat]!, lastDiscard(state)], state.melds[seat]!.length);
+    return isFuriten(state, seat) ? false : isWinningHand([...state.hands[seat]!, lastDiscard(state)], state.melds[seat]!.length);
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -181,6 +181,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             ...state,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
+            passedRon: state.passedRon.with(actingSeat(state), false)
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
@@ -215,7 +216,9 @@ export function applyAction(state: RoundState, action: Action): RoundState {
 
     if (action.type === "pass") {
         if (state.phase === "ron") {
-            return nextRonAnswer(state);
+            const newPassedRon = [...state.passedRon];
+            newPassedRon[actingSeat(state)] = true;
+            return nextRonAnswer({...state, passedRon: newPassedRon});
         }
         if (state.phase !== "call") {
             throw new Error(`Cannot pass in phase ${state.phase}`);
@@ -296,6 +299,9 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (state.phase !== "ron") {
             throw new Error(`Cannot declare ron in phase ${state.phase}`);
         }
+        if (isFuriten(state, actingSeat(state))) {
+            throw new Error(`Cannot declare ron while in furiten`);
+        }
         return nextRonAnswer({ ...state, winners: [...state.winners, actingSeat(state)] });
     }
 
@@ -358,4 +364,34 @@ export function legalActions(state: RoundState): Action[] {
     }
 
     return [];
+}
+
+function allDiscardTiles(state: RoundState, seat: number): Tile[] {
+    // All tiles in their river, + all tiles that were chii/pon/kanned from them
+    // Red 5 === normal 5
+    let discardedTiles: number[] = [];
+    let riverAsIndexes = state.discards[seat]?.map(tile => tileToIndex(tile));
+    discardedTiles = [...new Set(riverAsIndexes)];
+    
+    const allMelds = state.melds.flat()
+    
+    for (const meld of allMelds) {
+        if (meld.type !== "closedKan" && meld.from === seat) {
+            discardedTiles.push(tileToIndex(meld.called));
+        }
+    }
+    return discardedTiles.map(indexToTile);
+}
+
+export function isFuriten(state: RoundState, seat: number): boolean {
+    if (state.passedRon[seat]) {
+        return true;
+    }
+    const handWaits = waits(state.hands[seat]!, state.melds[seat]!.length)
+    for (const wait of handWaits) {
+        if (allDiscardTiles(state, seat).includes(wait)) {
+            return true;
+        }
+    }
+    return false;
 }
