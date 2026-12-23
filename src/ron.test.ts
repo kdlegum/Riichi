@@ -295,7 +295,7 @@ describe("furiten: tiles you threw yourself", () => {
 describe("furiten: after passing on a ron", () => {
   // West passes on East's 4m. Then South draws a 4m, West an F, North a 4m.
   const liveWall: Tile[] = ["4m", "F", "4m", ...startRound(SEED).liveWall.slice(3)];
-  const passed = () => play(eastThrows("4m", QUIET, WAITS_14M, QUIET, { liveWall }), PASS);
+  const passed = () => play(eastThrows("4m", QUIET, WAITS_4M, QUIET, { liveWall }), PASS);
   const THROW_4M: Action = { type: "discard", tile: "4m" };
 
   it("remembers who passed", () => {
