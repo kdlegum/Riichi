@@ -5,6 +5,7 @@ import { deal } from "./deal.js";
 import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js"
+import { riichiOptions } from "./riichi.js";
 
 
 export type RoundState = {
@@ -19,6 +20,7 @@ export type RoundState = {
     callers: number[];
     winners: number[];
     passedRon: boolean[];
+    riichi: boolean[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -34,7 +36,8 @@ export type Action = { type: "draw" }
                    | { type: "closedKan", consumed: Tile[] }
                    | { type: "openKan", consumed: Tile[] }
                    | { type: "addedKan", tile: Tile }
-                   | { type: "ron"};
+                   | { type: "ron"}
+                   | { type: "riichi", tile: Tile };
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
@@ -62,7 +65,8 @@ export function startRound(seed: number): RoundState {
         melds: [[], [], [], []],
         callers: [],
         winners: [],
-        passedRon: [false, false, false, false]
+        passedRon: [false, false, false, false],
+        riichi: [false, false, false, false]
     };
 }
 
@@ -96,12 +100,12 @@ function afterNoRon(state: RoundState): RoundState {
     for (const offset of [1, 2, 3]) {
         const seat = (state.turn + offset) % 4;
         // if this seat can pon the tile, push it
-        if (ponOptions(state.hands[seat]!, tile).length > 0) {
+        if (ponOptions(state.hands[seat]!, tile).length > 0 && !isRiichi(state, seat)) {
             callers.push(seat);
         }
     }
     // if `next` can chi the tile and isn't in callers already, push it
-    if (chiOptions(state.hands[next]!, tile).length > 0 && !callers.includes(next)) {
+    if (chiOptions(state.hands[next]!, tile).length > 0 && !callers.includes(next) && !isRiichi(state, next)) {
         callers.push(next);
     }
 
@@ -171,13 +175,19 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             throw new Error(`Cannot discard ${action.tile} right after calling`);
         }
 
+        if (isRiichi(state, state.turn) && action.tile !== state.hands[state.turn]![0]!) {
+            throw new Error(`Cannot discard ${action.tile} when riichi is declared`);
+        }
+
         const hand = state.hands[state.turn]!;
         const newHand = removeOneTile(hand, action.tile);
+        // If want to make the rule that furiten lasts forever after riichi optional, will change this
+        const newPassedRon = isRiichi(state, state.turn) ? [...state.passedRon] : state.passedRon.with(state.turn, false);
         const afterDiscard = {
             ...state,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
-            passedRon: state.passedRon.with(state.turn, false),
+            passedRon: newPassedRon,
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
@@ -296,7 +306,19 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return nextRonAnswer({ ...state, winners: [...state.winners, actingSeat(state)] });
     }
 
+    if (action.type === "riichi") {
+        const isLegal = legalActions(state).some((a) => a.type === "riichi" && a.tile === action.tile);
+        if (!isLegal) {
+            throw new Error(`Cannot declare riichi with tile ${action.tile}`);
+        }
+        return applyAction({ ...state, riichi: state.riichi.with(state.turn, true) }, {type: "discard", tile: action.tile});
+    }
+
     throw new Error(`Unknown action type: ${(action as any).type}`);
+}
+
+function isRiichi(state: RoundState, seat: number) {
+    return state.riichi[seat];
 }
 
 export function legalActions(state: RoundState): Action[] {
@@ -314,18 +336,36 @@ export function legalActions(state: RoundState): Action[] {
                 actions.push({ type: "closedKan", consumed: option });
             }
             for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
-                actions.push({ type: "addedKan", tile: option });
+                if (!isRiichi(state, state.turn)) {
+                    actions.push({ type: "addedKan", tile: option });
+                }
+                else {
+                    if (state.hands[state.turn]![0]! === option) {
+                        actions.push({ type: "addedKan", tile: option });
+                    }
+                }
             }
         }
 
         const forbidden = forbiddenNow(state);
         const tilesSeen: Set<Tile> = new Set();
-        for (const tile of hand) {
-            if (!tilesSeen.has(tile) && !forbidden.includes(tile)) {
-                tilesSeen.add(tile);
-                actions.push({ type: "discard", tile });
+        if (!isRiichi(state, state.turn)) {
+            for (const tile of hand) {
+                if (!tilesSeen.has(tile) && !forbidden.includes(tile)) {
+                    tilesSeen.add(tile);
+                    actions.push({ type: "discard", tile });
+                }
+            }
+        } else {
+            actions.push({type: "discard", tile: state.hands[state.turn]![0]!});
+        }
+
+        if (state.phase !== "discardAfterCall" && state.liveWall.length >= 4 && !isRiichi(state, state.turn)) {
+            for (const tile of riichiOptions(hand, state.melds[state.turn]!)) {
+                actions.push({ type: "riichi", tile });
             }
         }
+
         return actions;
     }
     if (state.phase === "call") {
@@ -335,11 +375,13 @@ export function legalActions(state: RoundState): Action[] {
         const actions: Action[] = [{ type: "pass" }];
         // for each `consumed` in ponOptions(hand, tile), push a pon action
         for (const consumed of ponOptions(hand, tile)) {
-            actions.push({ type: "pon", consumed });
+            if (!isRiichi(state, seat)) {
+                actions.push({ type: "pon", consumed });
+            }
         }
         // the same for chi, but only if seat is the one right after state.turn
         for (const consumed of chiOptions(hand, tile)) {
-            if ((seat - state.turn + 4) % 4 === 1) {
+            if ((seat - state.turn + 4) % 4 === 1 && !isRiichi(state, seat)) {
                 actions.push({ type: "chi", consumed });
             }
         }
