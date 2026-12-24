@@ -21,6 +21,7 @@ export type RoundState = {
     winners: number[];
     passedRon: boolean[];
     riichi: boolean[];
+    doraCount: number;
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -38,6 +39,14 @@ export type Action = { type: "draw" }
                    | { type: "addedKan", tile: Tile }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile };
+
+function doras(state: RoundState): Tile[] {
+    return state.deadWall.slice(4, 9);
+}
+
+function uraDoras(state: RoundState): Tile[] {
+    return state.deadWall.slice(9, 14);
+}
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
@@ -66,7 +75,8 @@ export function startRound(seed: number): RoundState {
         callers: [],
         winners: [],
         passedRon: [false, false, false, false],
-        riichi: [false, false, false, false]
+        riichi: [false, false, false, false],
+        doraCount: 1
     };
 }
 
@@ -196,6 +206,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
             passedRon: newPassedRon,
+            doraCount: kanCount(state) + 1
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
@@ -285,6 +296,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             phase: "drawAfterKan",
             hands: state.hands.with(state.turn, hand),
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
+            doraCount: kanCount(state) + 2
         }
     }
     if (action.type === "addedKan") {
