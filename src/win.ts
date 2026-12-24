@@ -164,6 +164,7 @@ export function findSets(tileArray: number[]): HandSet[][] {
             rest[i + 1]!--;
             rest[i + 2]!--;
             for (const sets of findSets(rest)) {
+                if (sets.some((set) => set.type === "triplet" && set.tile === tile)) continue;
                 answers.push([{ type: "run", tile }, ...sets]);
             }
         }
