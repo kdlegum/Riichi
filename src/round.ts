@@ -5,7 +5,7 @@ import { deal } from "./deal.js";
 import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js"
-import { riichiOptions } from "./riichi.js";
+import { riichiKanOptions, riichiOptions } from "./riichi.js";
 
 
 export type RoundState = {
@@ -175,7 +175,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             throw new Error(`Cannot discard ${action.tile} right after calling`);
         }
 
-        if (isRiichi(state, state.turn) && action.tile !== state.hands[state.turn]![0]!) {
+        if (isRiichi(state, state.turn) && action.tile !== state.hands[state.turn]!.at(-1)!) {
             throw new Error(`Cannot discard ${action.tile} when riichi is declared`);
         }
 
@@ -265,7 +265,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             throw new Error(`Cannot declare closed kan in phase ${state.phase} (or no more kans are allowed)`);
         }
         let hand = state.hands[state.turn]!;
-        const options = closedKanOptions(hand);
+        const options = isRiichi(state, state.turn) ? riichiKanOptions(hand, state.melds[state.turn]!) : closedKanOptions(hand);
         if (!options.some((o) => o.join() === action.consumed.join())) {
             throw new Error(`Invalid closed kan: ${action.consumed}`);
         }
@@ -311,7 +311,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
-        return applyAction({ ...state, riichi: state.riichi.with(state.turn, true) }, {type: "discard", tile: action.tile});
+        return {...applyAction(state, {type: "discard", tile: action.tile}), riichi: state.riichi.with(state.turn, true)};
     }
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
@@ -332,15 +332,24 @@ export function legalActions(state: RoundState): Action[] {
             actions.push({ type: "tsumo" });
         }
         if (state.phase === "discard" && canKan(state)) {
-            for (const option of closedKanOptions(hand)) {
-                actions.push({ type: "closedKan", consumed: option });
+
+
+            if (!isRiichi(state, state.turn)) {
+                for (const option of closedKanOptions(hand)) {
+                    actions.push({ type: "closedKan", consumed: option });
+                }
+            }
+            else {
+                for (const option of riichiKanOptions(hand, state.melds[state.turn]!)) {
+                    actions.push({ type: "closedKan", consumed: option });
+                }
             }
             for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
                 if (!isRiichi(state, state.turn)) {
                     actions.push({ type: "addedKan", tile: option });
                 }
                 else {
-                    if (state.hands[state.turn]![0]! === option) {
+                    if (state.hands[state.turn]!.at(-1)! === option) {
                         actions.push({ type: "addedKan", tile: option });
                     }
                 }
@@ -357,7 +366,7 @@ export function legalActions(state: RoundState): Action[] {
                 }
             }
         } else {
-            actions.push({type: "discard", tile: state.hands[state.turn]![0]!});
+            actions.push({type: "discard", tile: state.hands[state.turn]!.at(-1)!});
         }
 
         if (state.phase !== "discardAfterCall" && state.liveWall.length >= 4 && !isRiichi(state, state.turn)) {
