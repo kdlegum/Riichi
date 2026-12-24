@@ -73,7 +73,8 @@
 // Filling the same spot means nothing else in the dead wall ever moves, which
 // will matter for the dora indicators in step 6.
 //
-// Ron, furiten and riichi have their own specs, in ron.test.ts and riichi.test.ts.
+// Ron, furiten, riichi, dora and robbing a kan have their own specs, in
+// ron.test.ts, riichi.test.ts and dora.test.ts.
 import { describe, expect, it } from "vitest";
 import { deal } from "./deal.js";
 import { parseHand } from "./hand.js";

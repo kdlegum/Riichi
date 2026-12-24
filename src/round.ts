@@ -2,7 +2,7 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
+import { indexToTile, isThirteenOrphans, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
@@ -21,6 +21,8 @@ export type RoundState = {
     winners: number[];
     passedRon: boolean[];
     riichi: boolean[];
+    doraCount: number; // how many dora indicators are face up
+    chankanTile: Tile | null; // the tile of a kan that can be robbed right now
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -38,6 +40,14 @@ export type Action = { type: "draw" }
                    | { type: "addedKan", tile: Tile }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile };
+
+export function doraIndicators(state: RoundState): Tile[] {
+    return state.deadWall.slice(4, 4 + state.doraCount);
+}
+
+export function uraIndicators(state: RoundState): Tile[] {
+    return state.deadWall.slice(9, 9 + state.doraCount);
+}
 
 export function actingSeat(state: RoundState): number {
     return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
@@ -66,7 +76,9 @@ export function startRound(seed: number): RoundState {
         callers: [],
         winners: [],
         passedRon: [false, false, false, false],
-        riichi: [false, false, false, false]
+        riichi: [false, false, false, false],
+        doraCount: 1,
+        chankanTile: null
     };
 }
 
@@ -86,14 +98,39 @@ function forbiddenNow(state: RoundState): Tile[] {
     return forbiddenDiscards(state.melds[state.turn]!.at(-1)!);
 }
 
-// The tile that was just thrown. During "ron" and "call", it's the one on offer.
+// The tile that was just thrown.
 function lastDiscard(state: RoundState): Tile {
     return state.discards[state.turn]!.at(-1)!;
 }
 
+// The tile people can win on: the kan tile if a kan is being robbed, otherwise the last discard.
+function tileOnOffer(state: RoundState): Tile {
+    return state.chankanTile ?? lastDiscard(state);
+}
+
 function canRon(state: RoundState, seat: number): boolean {
-    const hand = [...state.hands[seat]!, lastDiscard(state)];
+    const hand = [...state.hands[seat]!, tileOnOffer(state)];
     return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
+}
+
+// Everyone who can win on the tile on offer, in turn order.
+function whoCanRon(state: RoundState): number[] {
+    const callers: number[] = [];
+    for (const offset of [1, 2, 3]) {
+        const seat = (state.turn + offset) % 4;
+        if (canRon(state, seat)) {
+            callers.push(seat);
+        }
+    }
+    return callers;
+}
+
+// A kan has just been made. The callers may rob it; with none, it simply goes ahead.
+function offerKan(afterKan: RoundState, callers: number[]): RoundState {
+    if (callers.length > 0) {
+        return { ...afterKan, phase: "ron", callers };
+    }
+    return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null };
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -134,8 +171,11 @@ function nextRonAnswer(state: RoundState): RoundState {
             ...state,
             phase: "over",
             callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: lastDiscard(state) },
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state) },
         };
+    }
+    if (state.chankanTile !== null) {
+        return offerKan(state, []); // everyone passed, so the kan goes ahead
     }
     return afterNoRon(state);
 }
@@ -196,16 +236,11 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
             passedRon: newPassedRon,
+            doraCount: kanCount(state) + 1
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
-        const callers: number[] = [];
-        for (const offset of [1, 2, 3]) {
-            const seat = (state.turn + offset) % 4;
-            if (canRon(afterDiscard, seat)) {
-                callers.push(seat);
-            }
-        }
+        const callers = whoCanRon(afterDiscard);
         if (callers.length > 0) {
             return { ...afterDiscard, phase: "ron", callers };
         }
@@ -280,13 +315,22 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         for (const tile of action.consumed) {
             hand = removeOneTile(hand, tile);
         }
-        return {
+
+        const afterKan: RoundState = {
             ...state,
-            phase: "drawAfterKan",
-            hands: state.hands.with(state.turn, hand),
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
-        }
+            hands: state.hands.with(state.turn, hand),
+            doraCount: kanCount(state) + 2,
+            chankanTile: action.consumed[0]!
+        };
+
+        // Only thirteen orphans can rob a closed kan.
+        const callers = whoCanRon(afterKan).filter((seat) =>
+            isThirteenOrphans([...afterKan.hands[seat]!, tileOnOffer(afterKan)])
+        );
+        return offerKan(afterKan, callers);
     }
+
     if (action.type === "addedKan") {
         const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
         if (!isLegal) {
@@ -299,12 +343,16 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             return meld; // the other melds stay as they are
         });
         const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
-        return {
+
+        const afterKan: RoundState = {
             ...state,
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
-            phase: "drawAfterKan"
-        }
+            chankanTile: action.tile,
+            doraCount: kanCount(state) + 1
+        };
+
+        return offerKan(afterKan, whoCanRon(afterKan));
     }
 
     if (action.type === "ron") {
