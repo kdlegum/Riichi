@@ -40,12 +40,12 @@ export type Action = { type: "draw" }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile };
 
-function doras(state: RoundState): Tile[] {
-    return state.deadWall.slice(4, 9);
+export function doraIndicators(state: RoundState): Tile[] {
+    return state.deadWall.slice(4, state.doraCount);
 }
 
-function uraDoras(state: RoundState): Tile[] {
-    return state.deadWall.slice(9, 14);
+export function uraDoraIndicators(state: RoundState): Tile[] {
+    return state.deadWall.slice(9, state.doraCount);
 }
 
 export function actingSeat(state: RoundState): number {
@@ -315,7 +315,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             ...state,
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
-            phase: "drawAfterKan"
+            phase: "drawAfterKan",
+            doraCount: kanCount(state) + 1
         }
     }
 
