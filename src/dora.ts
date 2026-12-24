@@ -1,5 +1,4 @@
-import { isHonor } from "./tiles.js"
-import { Tile } from "./tiles.js";
+import type { Tile } from "./tiles.js";
 import { indexToTile, tileToIndex } from "./win.js";
 
 export function doraFromIndicator(indicator: Tile) : Tile {
@@ -14,12 +13,12 @@ export function doraFromIndicator(indicator: Tile) : Tile {
         }
 }
 
-export function countDora(tiles: readonly Tile[], indicators: readonly Tile[]) {
+export function countDora(tiles: readonly Tile[], indicators: readonly Tile[]): number {
     const doraTiles: Tile[] = indicators.map((tile) => doraFromIndicator(tile));
     const tilesAsIndexes: number[] = tiles.map((tile) => tileToIndex(tile));
     let count = 0;
     for (const doraTile of doraTiles) {
-        let doraTileIndex = tileToIndex(doraTile);
+        const doraTileIndex = tileToIndex(doraTile);
         for (const tile of tilesAsIndexes) {
             if (tile === doraTileIndex) {
                 count++;

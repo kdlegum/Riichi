@@ -21,8 +21,8 @@ export type RoundState = {
     winners: number[];
     passedRon: boolean[];
     riichi: boolean[];
-    doraCount: number;
-    chankanTile: Tile | null;
+    doraCount: number; // how many dora indicators are face up
+    chankanTile: Tile | null; // the tile of a kan that can be robbed right now
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -42,11 +42,11 @@ export type Action = { type: "draw" }
                    | { type: "riichi", tile: Tile };
 
 export function doraIndicators(state: RoundState): Tile[] {
-    return state.deadWall.slice(4, 4+state.doraCount);
+    return state.deadWall.slice(4, 4 + state.doraCount);
 }
 
 export function uraIndicators(state: RoundState): Tile[] {
-    return state.deadWall.slice(9, 9+state.doraCount);
+    return state.deadWall.slice(9, 9 + state.doraCount);
 }
 
 export function actingSeat(state: RoundState): number {
@@ -98,13 +98,14 @@ function forbiddenNow(state: RoundState): Tile[] {
     return forbiddenDiscards(state.melds[state.turn]!.at(-1)!);
 }
 
-// The tile that was just thrown. During "ron" and "call", it's the one on offer.
+// The tile that was just thrown.
 function lastDiscard(state: RoundState): Tile {
     return state.discards[state.turn]!.at(-1)!;
 }
 
+// The tile people can win on: the kan tile if a kan is being robbed, otherwise the last discard.
 function tileOnOffer(state: RoundState): Tile {
-    return state.chankanTile || lastDiscard(state);
+    return state.chankanTile ?? lastDiscard(state);
 }
 
 function canRon(state: RoundState, seat: number): boolean {
@@ -112,15 +113,24 @@ function canRon(state: RoundState, seat: number): boolean {
     return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
 }
 
+// Everyone who can win on the tile on offer, in turn order.
 function whoCanRon(state: RoundState): number[] {
     const callers: number[] = [];
-        for (const offset of [1, 2, 3]) {
-            const seat = (state.turn + offset) % 4;
-            if (canRon(state, seat)) {
-                callers.push(seat);
-            }
+    for (const offset of [1, 2, 3]) {
+        const seat = (state.turn + offset) % 4;
+        if (canRon(state, seat)) {
+            callers.push(seat);
         }
+    }
     return callers;
+}
+
+// A kan has just been made. The callers may rob it; with none, it simply goes ahead.
+function offerKan(afterKan: RoundState, callers: number[]): RoundState {
+    if (callers.length > 0) {
+        return { ...afterKan, phase: "ron", callers };
+    }
+    return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null };
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -165,7 +175,7 @@ function nextRonAnswer(state: RoundState): RoundState {
         };
     }
     if (state.chankanTile !== null) {
-        return { ...state, chankanTile: null, phase: "drawAfterKan", callers: [] };
+        return offerKan(state, []); // everyone passed, so the kan goes ahead
     }
     return afterNoRon(state);
 }
@@ -230,13 +240,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
-        const callers: number[] = [];
-        for (const offset of [1, 2, 3]) {
-            const seat = (state.turn + offset) % 4;
-            if (canRon(afterDiscard, seat)) {
-                callers.push(seat);
-            }
-        }
+        const callers = whoCanRon(afterDiscard);
         if (callers.length > 0) {
             return { ...afterDiscard, phase: "ron", callers };
         }
@@ -320,31 +324,13 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             chankanTile: action.consumed[0]!
         };
 
-        const potentialCallers = whoCanRon(afterKan);
-        const callers: number[] = [];
-
-        for (const seat of potentialCallers) {
-            if (isThirteenOrphans([...afterKan.hands[seat]!, action.consumed[0]!])) {
-                callers.push(seat);
-            }
-        }
-
-        if (callers.length > 0) {
-            return {
-                ...afterKan,
-                phase: "ron",
-                callers: callers,
-            }
-        }
-
-        return {
-            ...state,
-            phase: "drawAfterKan",
-            hands: state.hands.with(state.turn, hand),
-            melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
-            doraCount: kanCount(state) + 2
-        }
+        // Only thirteen orphans can rob a closed kan.
+        const callers = whoCanRon(afterKan).filter((seat) =>
+            isThirteenOrphans([...afterKan.hands[seat]!, tileOnOffer(afterKan)])
+        );
+        return offerKan(afterKan, callers);
     }
+
     if (action.type === "addedKan") {
         const isLegal = legalActions(state).some((a) => a.type === "addedKan" && a.tile === action.tile);
         if (!isLegal) {
@@ -366,14 +352,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             doraCount: kanCount(state) + 1
         };
 
-        const callers = whoCanRon(afterKan)
-
-        if (callers.length > 0) {
-            return {...afterKan, phase: "ron", callers};
-        }
-        else {
-            return {...afterKan, phase: "drawAfterKan", chankanTile: null};
-        }
+        return offerKan(afterKan, whoCanRon(afterKan));
     }
 
     if (action.type === "ron") {
