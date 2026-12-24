@@ -2,7 +2,7 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { indexToTile, isWinningHand, tileToIndex, waits } from "./win.js";
+import { indexToTile, isThirteenOrphans, isWinningHand, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
@@ -164,8 +164,8 @@ function nextRonAnswer(state: RoundState): RoundState {
             result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state) },
         };
     }
-    if (state.chankanTile === null) {
-        return { ...state, chankanTile: null, phase: "drawAfterKan" };
+    if (state.chankanTile !== null) {
+        return { ...state, chankanTile: null, phase: "drawAfterKan", callers: [] };
     }
     return afterNoRon(state);
 }
@@ -311,6 +311,31 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         for (const tile of action.consumed) {
             hand = removeOneTile(hand, tile);
         }
+
+        const afterKan: RoundState = {
+            ...state,
+            melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
+            hands: state.hands.with(state.turn, hand),
+            doraCount: kanCount(state) + 2
+        };
+
+        const potentialCallers = whoCanRon(afterKan);
+        const callers: number[] = [];
+
+        for (const seat of potentialCallers) {
+            if (isThirteenOrphans([...afterKan.hands[seat]!, action.consumed[0]!])) {
+                callers.push(seat);
+            }
+        }
+
+        if (callers.length > 0) {
+            return {
+                ...afterKan,
+                phase: "ron",
+                callers: callers
+            }
+        }
+
         return {
             ...state,
             phase: "drawAfterKan",
@@ -332,26 +357,21 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         });
         const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
 
-        const chankanSeats: number[] = whoCanRon(state);
-
-        if (chankanSeats.length > 0) {
-            return {
-                ...state,
-                melds: state.melds.with(state.turn, melds),
-                hands: state.hands.with(state.turn, newHand),
-                phase: "ron",
-                chankanTile: action.tile,
-                doraCount: kanCount(state) + 1
-            }
-        }
-
-        return {
+        const afterKan: RoundState = {
             ...state,
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
-            phase: "drawAfterKan",
-            doraCount: kanCount(state) + 1,
-            chankanTile: null
+            chankanTile: action.tile,
+            doraCount: kanCount(state) + 1
+        };
+
+        const callers = whoCanRon(afterKan)
+
+        if (callers.length > 0) {
+            return {...afterKan, phase: "ron", callers};
+        }
+        else {
+            return {...afterKan, phase: "drawAfterKan", chankanTile: null};
         }
     }
 
