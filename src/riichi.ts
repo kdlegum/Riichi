@@ -1,41 +1,34 @@
-import { type Tile } from "./tiles.js"
-import { Meld } from "./calls.js"
-import { waits } from "./win.js"
-import { removeOneTile } from "./hand.js"
-import { closedKanOptions } from "./calls.js"
-
+import { closedKanOptions, type Meld } from "./calls.js";
+import { removeOneTile } from "./hand.js";
+import type { Tile } from "./tiles.js";
+import { waits } from "./win.js";
 
 export function isOpen(melds: readonly Meld[]): boolean {
-    return melds.some((meld) => meld.type !== "closedKan")
+    return melds.some((meld) => meld.type !== "closedKan");
 }
 
-
+// Which tiles could you throw and be tenpai?
 export function riichiOptions(hand: readonly Tile[], melds: readonly Meld[]): Tile[] {
     if (isOpen(melds)) {
         return [];
     }
-    else { 
-        const riichiOptions: Tile[] = []; 
-        for (const tile of hand) {
-            const candidateHand = removeOneTile(hand, tile);
-            if (waits(candidateHand, melds.length).length > 0 && !riichiOptions.includes(tile)) {
-                riichiOptions.push(tile);
-            }
-        }
-        return riichiOptions;
-    }
-} 
-
-export function riichiKanOptions(hand: readonly Tile[], melds: readonly Meld[]): Tile[][] {
-    const options: Tile[][] = [];
-    const allClosedKans = closedKanOptions(hand);
-    const drawn = hand.at(-1)!;
-    const handBefore = hand.slice(0, -1);
-    const waitsBefore = waits(handBefore, melds.length);
-    for (const option of allClosedKans) {
-        if (waitsBefore.join() === waits(hand.filter((t) => !option.includes(t)), melds.length+1 ).join() && option.includes(drawn)) {
-            options.push(option);
+    const options: Tile[] = [];
+    for (const tile of new Set(hand)) {
+        const handAfter = removeOneTile(hand, tile);
+        if (waits(handAfter, melds.length).length > 0) {
+            options.push(tile);
         }
     }
     return options;
+}
+
+// In riichi, a kan must use the tile you just drew and leave your waits the same.
+export function riichiKanOptions(hand: readonly Tile[], melds: readonly Meld[]): Tile[][] {
+    const drawn = hand.at(-1)!;
+    const waitsBefore = waits(hand.slice(0, -1), melds.length);
+    return closedKanOptions(hand).filter((option) => {
+        const handAfter = hand.filter((tile) => !option.includes(tile));
+        const waitsAfter = waits(handAfter, melds.length + 1);
+        return option.includes(drawn) && waitsAfter.join() === waitsBefore.join();
+    });
 }
