@@ -154,9 +154,6 @@ function afterNoRon(state: RoundState): RoundState {
 function nextRonAnswer(state: RoundState): RoundState {
     const callers = state.callers.slice(1);
     if (callers.length > 0) {
-        if (!(state.chankanTile)) {
-            return { ...state, chankanTile: null, phase: "drawAfterKan" }
-        }
         return { ...state, callers };
     }
     if (state.winners.length > 0) {
@@ -166,6 +163,9 @@ function nextRonAnswer(state: RoundState): RoundState {
             callers: [],
             result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state) },
         };
+    }
+    if (state.chankanTile === null) {
+        return { ...state, chankanTile: null, phase: "drawAfterKan" };
     }
     return afterNoRon(state);
 }
