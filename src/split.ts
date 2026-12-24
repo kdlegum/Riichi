@@ -11,11 +11,13 @@ export function splitHand(hand: readonly Tile[], meldCount: number = 0): HandSpl
         return [];
     }
     const tileArray = countTiles(hand);
-    while (tileArray.some((count) => count >= 2)) {
-        const i = tileArray.findIndex((count) => count >= 2);
-        tileArray[i]! -= 2;
-        for (const sets of findSets(tileArray)) {
-            splits.push({ pair: indexToTile(i), sets });
+    for (let i = 0; i < tileArray.length; i++) {
+        if (tileArray[i]! >= 2) {
+            let candidateArray = [...tileArray];
+            candidateArray[i]! -= 2;
+            for (const sets of findSets(candidateArray)) {
+                splits.push({ pair: indexToTile(i), sets });
+            }
         }
     }
     return splits;
