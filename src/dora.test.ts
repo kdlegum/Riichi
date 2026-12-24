@@ -41,7 +41,7 @@
 // waiting for that tile may ron it, as if it had been discarded. Everything
 // about ron still applies: several winners, furiten, and passing.
 //
-//   RoundState gets  kanTile: Tile | null   the tile of a kan that can be robbed.
+//   RoundState gets  chankanTile: Tile | null   the tile of a kan that can be robbed.
 //                                           It stays set if somebody wins on it
 //                                           (step 7 needs that), and is null
 //                                           otherwise.
@@ -227,14 +227,14 @@ describe("robbing an added kan", () => {
     const state = play(start([WAITS_E, ORPHANS, QUIET]), ADD_E);
     expect(state.phase).toBe("ron");
     expect(state.callers).toEqual([1, 2]);
-    expect(state.kanTile).toBe("E");
+    expect(state.chankanTile).toBe("E");
     expect(legalActions(state)).toEqual(expect.arrayContaining([RON, PASS]));
   });
 
   it("skips straight to the replacement tile when nobody can win", () => {
     const state = play(start([QUIET, QUIET, QUIET]), ADD_E);
     expect(state.phase).toBe("drawAfterKan");
-    expect(state.kanTile).toBeNull();
+    expect(state.chankanTile).toBeNull();
   });
 
   it("ends the round, and the result names the kan tile", () => {
@@ -249,7 +249,7 @@ describe("robbing an added kan", () => {
   });
 
   it("remembers that the win was on a kan", () => {
-    expect(play(start([QUIET, WAITS_E, QUIET]), ADD_E, RON).kanTile).toBe("E");
+    expect(play(start([QUIET, WAITS_E, QUIET]), ADD_E, RON).chankanTile).toBe("E");
   });
 
   it("goes ahead with the kan when everyone passes", () => {
@@ -257,7 +257,7 @@ describe("robbing an added kan", () => {
     expect(state.phase).toBe("drawAfterKan");
     expect(state.turn).toBe(0);
     expect(state.callers).toEqual([]);
-    expect(state.kanTile).toBeNull();
+    expect(state.chankanTile).toBeNull();
     expect(play(state, DRAW).hands[0]!.at(-1)).toBe("C");
   });
 
@@ -280,7 +280,7 @@ describe("robbing an added kan", () => {
     // After the kan, East throws a C and West wins on that instead.
     const state = play(start([QUIET, "123m 456p 789s SSS C", QUIET]), ADD_E, DRAW, discard("C"), RON);
     expect(state.result).toEqual({ type: "ron", winners: [2], from: 0, tile: "C" });
-    expect(state.kanTile).toBeNull();
+    expect(state.chankanTile).toBeNull();
   });
 });
 
