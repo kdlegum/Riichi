@@ -316,7 +316,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             ...state,
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
             hands: state.hands.with(state.turn, hand),
-            doraCount: kanCount(state) + 2
+            doraCount: kanCount(state) + 2,
+            chankanTile: action.consumed[0]!
         };
 
         const potentialCallers = whoCanRon(afterKan);
@@ -332,7 +333,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             return {
                 ...afterKan,
                 phase: "ron",
-                callers: callers
+                callers: callers,
             }
         }
 
