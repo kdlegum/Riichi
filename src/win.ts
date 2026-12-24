@@ -1,3 +1,4 @@
+import { HandSet } from "./split.js";
 import { type Tile, getSuit, TILE_KINDS, YAOCHUUHAI } from "./tiles.js";
 
 // Turns a hand into 34 counts, one per kind of tile:
@@ -137,6 +138,38 @@ function canFormSets(tileArray: number[]): boolean {
         }
     }
     return true;
+}
+
+export function findSets(tileArray: number[]): HandSet[][] {
+    const i = tileArray.findIndex((count) => count > 0); // lowest tile left
+    if (i === -1) return [[]]; // no tiles left: one way, using no sets
+
+    const tile = indexToTile(i);
+    const answers: HandSet[][] = [];
+
+    if (tileArray[i]! >= 3) {
+        const rest = [...tileArray];
+        rest[i]! -= 3;
+        for (const sets of findSets(rest)) {
+            answers.push([{ type: "triplet", tile }, ...sets]);
+        }
+    }
+
+    // the same again, for a run starting at i
+    const suit = getSuitFromIndex(i);
+    if (i % 9 <= 6 && suit !== "honor") {
+        if (tileArray[i + 1]! > 0 && tileArray[i + 2]! > 0) {
+            const rest = [...tileArray];
+            rest[i]!--;
+            rest[i + 1]!--;
+            rest[i + 2]!--;
+            for (const sets of findSets(rest)) {
+                answers.push([{ type: "run", tile }, ...sets]);
+            }
+        }
+    }
+
+    return answers;
 }
 
 export function isWinningHand(hand: readonly Tile[], meldCount: number = 0): boolean {
