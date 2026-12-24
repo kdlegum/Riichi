@@ -73,7 +73,7 @@
 // Filling the same spot means nothing else in the dead wall ever moves, which
 // will matter for the dora indicators in step 6.
 //
-// Ron and furiten have their own spec, in ron.test.ts.
+// Ron, furiten and riichi have their own specs, in ron.test.ts and riichi.test.ts.
 import { describe, expect, it } from "vitest";
 import { deal } from "./deal.js";
 import { parseHand } from "./hand.js";
@@ -500,7 +500,9 @@ describe("legalActions", () => {
 
   it("includes tsumo when the hand is complete", () => {
     const expected = discards(["1m", "2m", "3m", "4p", "5p", "6p", "7s", "8s", "9s", "E", "5s"]);
-    sameActions(legalActions(eastHolding(WINNING)), [...expected, { type: "tsumo" }]);
+    // (It could riichi too, but that's in riichi.test.ts.)
+    const actions = legalActions(eastHolding(WINNING)).filter((action) => action.type !== "riichi");
+    sameActions(actions, [...expected, { type: "tsumo" }]);
   });
 
   it("is each way to pon or kan, plus pass", () => {
