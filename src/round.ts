@@ -22,6 +22,7 @@ export type RoundState = {
     passedRon: boolean[];
     riichi: boolean[];
     doraCount: number;
+    chankanTile: Tile | null;
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -41,11 +42,11 @@ export type Action = { type: "draw" }
                    | { type: "riichi", tile: Tile };
 
 export function doraIndicators(state: RoundState): Tile[] {
-    return state.deadWall.slice(4, state.doraCount);
+    return state.deadWall.slice(4, 4+state.doraCount);
 }
 
-export function uraDoraIndicators(state: RoundState): Tile[] {
-    return state.deadWall.slice(9, state.doraCount);
+export function uraIndicators(state: RoundState): Tile[] {
+    return state.deadWall.slice(9, 9+state.doraCount);
 }
 
 export function actingSeat(state: RoundState): number {
@@ -76,7 +77,8 @@ export function startRound(seed: number): RoundState {
         winners: [],
         passedRon: [false, false, false, false],
         riichi: [false, false, false, false],
-        doraCount: 1
+        doraCount: 1,
+        chankanTile: null
     };
 }
 
@@ -101,9 +103,24 @@ function lastDiscard(state: RoundState): Tile {
     return state.discards[state.turn]!.at(-1)!;
 }
 
+function tileOnOffer(state: RoundState): Tile {
+    return state.chankanTile || lastDiscard(state);
+}
+
 function canRon(state: RoundState, seat: number): boolean {
-    const hand = [...state.hands[seat]!, lastDiscard(state)];
+    const hand = [...state.hands[seat]!, tileOnOffer(state)];
     return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
+}
+
+function whoCanRon(state: RoundState): number[] {
+    const callers: number[] = [];
+        for (const offset of [1, 2, 3]) {
+            const seat = (state.turn + offset) % 4;
+            if (canRon(state, seat)) {
+                callers.push(seat);
+            }
+        }
+    return callers;
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -137,6 +154,9 @@ function afterNoRon(state: RoundState): RoundState {
 function nextRonAnswer(state: RoundState): RoundState {
     const callers = state.callers.slice(1);
     if (callers.length > 0) {
+        if (!(state.chankanTile)) {
+            return { ...state, chankanTile: null, phase: "drawAfterKan" }
+        }
         return { ...state, callers };
     }
     if (state.winners.length > 0) {
@@ -144,7 +164,7 @@ function nextRonAnswer(state: RoundState): RoundState {
             ...state,
             phase: "over",
             callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: lastDiscard(state) },
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state) },
         };
     }
     return afterNoRon(state);
@@ -311,12 +331,27 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             return meld; // the other melds stay as they are
         });
         const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
+
+        const chankanSeats: number[] = whoCanRon(state);
+
+        if (chankanSeats.length > 0) {
+            return {
+                ...state,
+                melds: state.melds.with(state.turn, melds),
+                hands: state.hands.with(state.turn, newHand),
+                phase: "ron",
+                chankanTile: action.tile,
+                doraCount: kanCount(state) + 1
+            }
+        }
+
         return {
             ...state,
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
             phase: "drawAfterKan",
-            doraCount: kanCount(state) + 1
+            doraCount: kanCount(state) + 1,
+            chankanTile: null
         }
     }
 
