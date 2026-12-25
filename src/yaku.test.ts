@@ -41,7 +41,7 @@ const closedKan = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, t
 
 // The yaku as { name: han }, so that the order doesn't matter.
 function yaku(hand: string, ...melds: Meld[]): Record<string, number> {
-  return Object.fromEntries(tileYaku({ hand: h(hand), melds, seatWind: "E", roundWind: "E" }).map(({ name, han }) => [name, han]));
+  return Object.fromEntries(tileYaku({ hand: h(hand), melds, seatWind: "E", roundWind: "E", winningTile: h(hand).at(-1)!, tsumo: false }).map(({ name, han }) => [name, han]));
 }
 
 describe("tanyao", () => {

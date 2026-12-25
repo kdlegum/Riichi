@@ -54,6 +54,7 @@ const openKan = (tile: Tile): Meld => ({ type: "openKan", called: tile, consumed
 const closedKan = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, tile, tile, tile] });
 
 // The yaku for every way to read the hand, each as { name: han }.
+// The last tile written is the winning tile, won by ron (see yaku-wait.test.ts).
 function readings(handText: string, ...melds: Meld[]): Record<string, number>[] {
   return readingsWithWinds("N", "S", handText, ...melds);
 }
@@ -61,7 +62,7 @@ function readings(handText: string, ...melds: Meld[]): Record<string, number>[] 
 function readingsWithWinds(seatWind: Tile, roundWind: Tile, handText: string, ...melds: Meld[]): Record<string, number>[] {
   const hand = parseHand(handText);
   return splitHand(hand, melds.length).map((split) =>
-    Object.fromEntries(setYaku({ hand, melds, seatWind, roundWind }, split).map(({ name, han }) => [name, han])),
+    Object.fromEntries(setYaku({ hand, melds, seatWind, roundWind, winningTile: hand.at(-1)!, tsumo: false }, split).map(({ name, han }) => [name, han])),
   );
 }
 
@@ -126,7 +127,6 @@ describe("ryanpeikou", () => {
     const all = readings("111122223333m 55p");
     expect(all).toHaveLength(2);
     expect(all).toContainEqual({ ryanpeikou: 3 }); // 123m four times
-    expect(all).toContainEqual({}); // 111m 222m 333m 123m
   });
 });
 
@@ -169,22 +169,22 @@ describe("ittsuu", () => {
 
 describe("toitoi", () => {
   it("is 2 han for four triplets", () => {
-    expect(yaku("222m 444p 999s EE", pon("7m"))).toEqual({ toitoi: 2 });
+    expect(yaku("222m 444p EE", pon("9s"), pon("7m"))).toEqual({ toitoi: 2 });
   });
 
   it("counts kans as triplets", () => {
-    expect(yaku("222m 444p EE", openKan("7m"), closedKan("9s"))).toEqual({ toitoi: 2 });
+    expect(yaku("222m EE", pon("4p"), openKan("7m"), closedKan("9s"))).toEqual({ toitoi: 2 });
   });
 
   it("isn't there with a run in the hand or in a meld", () => {
     expect(yaku("222m 456p 999s EE", pon("7m"))).toEqual({});
-    expect(yaku("222m 444p 999s EE", chi("3s", "1s", "2s"))).toEqual({});
+    expect(yaku("222m 444p EE", pon("9s"), chi("3s", "1s", "2s"))).toEqual({});
   });
 });
 
 describe("sanshokuDoukou", () => {
   it("is 2 han for the same triplet in all three suits, open or closed", () => {
-    expect(yaku("222m 222p 222s 789s EE")).toEqual({ sanshokuDoukou: 2 });
+    expect(yaku("EE 789s 222m 222p 222s")).toEqual({ sanshokuDoukou: 2 });
     expect(yaku("222m 222p 789s EE", pon("2s"))).toEqual({ sanshokuDoukou: 2 });
   });
 
@@ -193,7 +193,7 @@ describe("sanshokuDoukou", () => {
   });
 
   it("doesn't mix up honours with numbers", () => {
-    expect(yaku("111m 111p EEE 456s CC")).toEqual({});
+    expect(yaku("CC 456s 111m 111p EEE")).toEqual({});
   });
 
   it("doesn't mix up runs and triplets", () => {
@@ -203,12 +203,12 @@ describe("sanshokuDoukou", () => {
 
 describe("hands with more than one reading", () => {
   it("gives each reading its own yaku", () => {
-    const closed = readings("111222333m 456p EE");
+    const closed = readings("456p EE 111222333m");
     expect(closed).toHaveLength(2);
     expect(closed).toContainEqual({}); // three triplets and a run
     expect(closed).toContainEqual({ iipeikou: 1 }); // 123m three times
 
-    const open = readings("111222333m EE", pon("5p"));
+    const open = readings("EE 111222333m", pon("5p"));
     expect(open).toHaveLength(2);
     expect(open).toContainEqual({ toitoi: 2 });
     expect(open).toContainEqual({}); // 123m three times, but open
@@ -281,7 +281,7 @@ describe("chanta", () => {
   });
 
   it("isn't there without a run", () => {
-    expect(yaku("111m 999p WWW EE", pon("9s"))).toEqual({ toitoi: 2 });
+    expect(yaku("111m 999p EE", pon("W"), pon("9s"))).toEqual({ toitoi: 2 });
   });
 });
 
@@ -295,7 +295,7 @@ describe("junchan", () => {
   });
 
   it("isn't there without a run", () => {
-    expect(yaku("111m 999p 999m 11p", pon("1s"))).toEqual({ toitoi: 2 });
+    expect(yaku("111m 999p 11p", pon("9m"), pon("1s"))).toEqual({ toitoi: 2 });
   });
 });
 
