@@ -1,4 +1,4 @@
-// Spec for the yakuman in src/yaku.ts. Your job: make these pass, one group at a
+// Spec for src/yakuman.ts. Your job: make these pass, one group at a
 // time.
 //
 // A YAKUMAN is a hand so rare that it's worth a fixed, huge score. We write one as
@@ -26,13 +26,13 @@
 //                    26    if you already had exactly 1112345678999, so any tile of
 //                          the suit won
 //
-// In src/yaku.ts:
+// In src/yakuman.ts:
 //
 //   yakumanOf(win: Win, split: HandSplit | null): Yaku[]
 //       Every yakuman the hand has when read this way, in any order. `split` is
 //       null for seven pairs and thirteen orphans.
 //
-//   winReadings changes in two ways:
+//   winReadings (in src/yaku.ts) changes in two ways:
 //     - If a reading has a yakuman, its `yaku` are ONLY the yakuman. Everything
 //       else is left out, however many normal yaku there are.
 //     - Thirteen orphans is a reading too, with split: null.
@@ -43,7 +43,8 @@ import type { Meld } from "./calls.js";
 import { parseHand } from "./hand.js";
 import { splitHand } from "./split.js";
 import type { Tile } from "./tiles.js";
-import { winReadings, yakumanOf, type Win, type Yaku } from "./yaku.js";
+import { winReadings, type Win, type Yaku } from "./yaku.js";
+import { yakumanOf } from "./yakuman.js";
 
 const pon = (tile: Tile): Meld => ({ type: "pon", called: tile, consumed: [tile, tile], from: 1 });
 const chi = (called: Tile, ...consumed: Tile[]): Meld => ({ type: "chi", called, consumed, from: 3 });
