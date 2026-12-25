@@ -9,6 +9,8 @@ import { HandSet, HandSplit } from "./split.js";
 export type Win = {
     hand: Tile[];
     melds: Meld[];
+    seatWind: Tile;
+    roundWind: Tile;
 };
 
 export type Yaku = {
@@ -25,7 +27,16 @@ export type YakuName = "tanyao"
                      | "sanshoku"
                      | "ittsuu"
                      | "toitoi"
-                     | "sanshokuDoukou";
+                     | "sanshokuDoukou"
+                     | "chun"
+                     | "haku"
+                     | "hatsu"
+                     | "seatWind"
+                     | "roundWind"
+                     | "shousangen"
+                     | "sankantsu"
+                     | "chanta"
+                     | "junchan";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
@@ -79,6 +90,16 @@ export function tileYaku(win: Win) : Yaku[] {
     return Yaku;
 }
 
+// does this set have a terminal or honour in it?
+function touchesEdge(set: HandSet): boolean {
+    if (set.type === "triplet") {
+        return YAOCHUUHAI.includes(set.tile);
+    }
+    else {
+        return set.tile === "1m" || set.tile === "1p" || set.tile === "1s" || set.tile === "7m" || set.tile === "7p" || set.tile === "7s";
+    }
+}
+
 export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     const allSets = [...split.sets, ...win.melds.map((meld) => meldSet(meld))];
     const yakus: Yaku[] = [];
@@ -113,6 +134,63 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     const isSanshokuDoukou = [0, 1, 2, 3, 4, 5, 6, 7, 8].some((i) => tripletCounts[i]! >= 1 && tripletCounts[i + 9]! >= 1 && tripletCounts[i + 18]! >= 1);
     if (isSanshokuDoukou) {
         yakus.push({ name: "sanshokuDoukou", han: 2 });
+    }
+    // 役牌
+    if (tripletCounts[tileToIndex("C")]! >= 1) {
+        yakus.push({ name: "chun", han: 1 });
+    }
+    if (tripletCounts[tileToIndex("P")]! >= 1) {
+        yakus.push({ name: "haku", han: 1 });
+    }
+    if (tripletCounts[tileToIndex("F")]! >= 1) {
+        yakus.push({ name: "hatsu", han: 1 });
+    }
+    if (tripletCounts[tileToIndex(win.seatWind)]! >= 1) {
+        yakus.push({ name: "seatWind", han: 1 });
+    }
+    if (tripletCounts[tileToIndex(win.roundWind)]! >= 1) {
+        yakus.push({ name: "roundWind", han: 1 });
+    }
+    // 小三元
+    const dragonCount = tripletCounts[tileToIndex("C")]! + tripletCounts[tileToIndex("P")]! + tripletCounts[tileToIndex("F")]!;
+    if (dragonCount === 2 && ["C", "P", "F"].includes(split.pair[0]!)) {
+        yakus.push({ name: "shousangen", han: 2 });
+    }
+    // 三槓子
+    const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+    if (kanCount === 3) {
+        yakus.push({ name: "sankantsu", han: 2 });
+    }
+    // 混全帯么九、純全帯么九
+    let isChanta: boolean = true;
+    let isJunchan: boolean = true;
+
+    if (CHUNCHANPAI.includes(split.pair)) {
+        [isChanta, isJunchan] = [false, false];
+    }
+    if (HONORS.includes(split.pair[0]! as Tile)) {
+        isJunchan = false;
+    }
+
+    if (!(allSets.every((set) => touchesEdge(set)))) {
+        isChanta = false;
+        isJunchan = false;
+    }
+    if (allSets.some((set) => HONORS.includes(set.tile))) {
+        isJunchan = false;
+    }
+
+    if(!(allSets.some((set) => set.type === "run"))) {
+        [isChanta, isJunchan] = [false, false];
+    }
+
+    if (isJunchan) {
+        yakus.push({ name: "junchan", han: isOpen(win.melds) ? 2 : 3 });
+
+    }
+
+    if (isChanta && !isJunchan) {
+        yakus.push({ name: "chanta", han: isOpen(win.melds) ? 1 : 2 });
     }
 
     return yakus;
