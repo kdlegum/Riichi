@@ -235,7 +235,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     // 三暗刻
     let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
     if (!win.tsumo) {
-        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && set.tile === win.winningTile)) {
+        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
             ankoCount -= 1;
         }
     }
