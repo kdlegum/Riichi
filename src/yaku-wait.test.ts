@@ -38,7 +38,7 @@
 //         Every way to read the hand, with all the yaku it has when read that
 //         way: the ones from tileYaku as well as the ones from setYaku.
 //         Seven pairs is a reading too. It has no split, so that's null.
-//         (Thirteen orphans gives [] for now. It comes with the yakuman.)
+//         (Thirteen orphans comes with the yakuman: see yakuman.test.ts.)
 import { describe, expect, it } from "vitest";
 import type { Meld } from "./calls.js";
 import { parseHand } from "./hand.js";
@@ -124,6 +124,10 @@ describe("sanankou", () => {
   it("counts a triplet finished by tsumo, but not by ron", () => {
     expect(fromSets("tsumo", "234m 222p 555s EE 999m")).toEqual({ sanankou: 2 });
     expect(fromSets("ron", "234m 222p 555s EE 999m")).toEqual({});
+  });
+
+  it("knows that a red five finishes a triplet of fives", () => {
+    expect(fromSets("ron", "234m 222p 999s EE 550m")).toEqual({});
   });
 
   it("counts closed kans, but not pons or open kans", () => {
