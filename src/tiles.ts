@@ -20,6 +20,10 @@ export const CHUNCHANPAI: readonly Tile[] = [
     "2s", "3s", "4s", "5s", "6s", "7s", "8s"
 ];
 
+export const TERMINALS: readonly Tile[] = [
+    "1m", "9m", "1p", "9p", "1s", "9s"
+];
+
 // One of each of the 34 kinds of tile (no red fives), in sortHand order.
 export const TILE_KINDS: readonly Tile[] = [
     "1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m", "9m",
