@@ -1,22 +1,26 @@
 import { type Tile } from "./tiles.js"
 import { type Meld } from "./calls.js"
 import { isOpen } from "./riichi.js"
-import { countTiles, getSuitFromIndex, indexToTile, tileToIndex } from "./win.js";
+import { countTiles, findSets, getSuitFromIndex, indexToTile, isSevenPairs, tileToIndex } from "./win.js";
 import { CHUNCHANPAI, YAOCHUUHAI, TERMINALS, HONORS } from "./tiles.js"
 import { meldTiles } from "./calls.js"
-import { HandSet, HandSplit } from "./split.js";
+import { HandSet, HandSplit, splitHand } from "./split.js";
 
 export type Win = {
     hand: Tile[];
     melds: Meld[];
     seatWind: Tile;
     roundWind: Tile;
+    winningTile: Tile;
+    tsumo: boolean;
 };
 
 export type Yaku = {
     name: YakuName,
     han: number
 }
+
+export type Reading = { split: HandSplit | null; yaku: Yaku[] };
 
 export type YakuName = "tanyao" 
                      | "honroutou" 
@@ -36,7 +40,11 @@ export type YakuName = "tanyao"
                      | "shousangen"
                      | "sankantsu"
                      | "chanta"
-                     | "junchan";
+                     | "junchan"
+                     | "tsumo"
+                     | "pinfu"
+                     | "sanankou"
+                     | "chiitoitsu";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
@@ -87,6 +95,12 @@ export function tileYaku(win: Win) : Yaku[] {
         Yaku.push(isOpen(win.melds) ? { name: "chinitsu", han: 5 } : { name: "chinitsu", han: 6 });
     }
 
+    // Tsumo
+    const isTsumo: boolean = !isOpen(win.melds) && win.tsumo;
+    if (isTsumo) {
+        Yaku.push({ name: "tsumo", han: 1 });
+    }
+
     return Yaku;
 }
 
@@ -98,6 +112,32 @@ function touchesEdge(set: HandSet): boolean {
     else {
         return set.tile === "1m" || set.tile === "1p" || set.tile === "1s" || set.tile === "7m" || set.tile === "7p" || set.tile === "7s";
     }
+}
+
+function isTileInRun(tile: Tile, run: HandSet): boolean {
+    if (run.type !== "run") return false;
+    const tileIndex = tileToIndex(run.tile);
+    return tileToIndex(tile) === tileIndex 
+        || tileToIndex(tile) === tileIndex + 1 
+        || tileToIndex(tile) === tileIndex + 2;
+}
+
+// could this run have been finished by the winning tile, with a two-sided wait?
+function isTwoSided(set: HandSet, winningTile: Tile): boolean {
+    const start = tileToIndex(set.tile);
+    const won = tileToIndex(winningTile);
+
+    if (won === start) {
+        // won on the first tile: 34s in hand, 2s wins
+        return start % 9 !== 6; // 789 is the exception
+    }
+
+    // your turn: won on the last tile
+    if (won === start + 2) {
+        return start % 9 !== 0; // 123 is the exception
+    }
+
+    return false; // the middle tile, or not in this run at all
 }
 
 export function setYaku(win: Win, split: HandSplit) : Yaku[] {
@@ -192,6 +232,42 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     if (isChanta && !isJunchan) {
         yakus.push({ name: "chanta", han: isOpen(win.melds) ? 1 : 2 });
     }
-
+    // 三暗刻
+    let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
+    if (!win.tsumo) {
+        if (!(split.sets.some((set) => isTileInRun(set.tile, set)))) {
+            ankoCount -= 1;
+        }
+    }
+    if (ankoCount === 3) {
+        yakus.push({ name: "sanankou", han: 2 });
+    }
+    // 平和
+    let isPinfu: boolean = true;
+    if (win.melds.length>0) {
+        isPinfu = false;
+    }
+    if (split.sets.some((set) => set.type === "triplet")) {
+        isPinfu = false;
+    }
+    if (["P", "F", "C", win.seatWind, win.roundWind].includes(split.pair)) {
+        isPinfu = false;
+    }
+    if (!split.sets.some((set) => isTwoSided(set, win.winningTile))) {
+    isPinfu = false;
+    }
     return yakus;
+}
+
+export function winReadings(win: Win): Reading[] {
+    const readings: Reading[] = [];
+    const handSplits = splitHand(win.hand, win.melds.length);
+    for (const handSplit of handSplits) {
+        readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
+    }
+    if (isSevenPairs(win.hand)) {
+        readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+    }
+
+    return readings;
 }
