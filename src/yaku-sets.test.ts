@@ -100,6 +100,13 @@ describe("ryanpeikou", () => {
   it("isn't there in a hand with only one pair of runs", () => {
     expect(yaku("223344m 678p 789p EE")).toEqual({ iipeikou: 1 });
   });
+
+  it("counts the same run four times as two pairs", () => {
+    const all = readings("111122223333m EE");
+    expect(all).toHaveLength(2);
+    expect(all).toContainEqual({ ryanpeikou: 3 }); // 123m four times
+    expect(all).toContainEqual({}); // 111m 222m 333m 123m
+  });
 });
 
 describe("sanshoku", () => {
