@@ -22,7 +22,7 @@
 //     hand: Tile[];     the tiles in the hand, with the winning tile
 //     melds: Meld[];    called sets and closed kans, which are NOT in `hand`
 //   }
-//   (both of these will grow in the next pieces)
+//   (both of these will grow in the next pieces: see yaku-sets.test.ts)
 //
 //   tileYaku(win: Win): Yaku[]
 //       Every yaku from the table that the hand has, in any order. You may take
@@ -41,7 +41,7 @@ const closedKan = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, t
 
 // The yaku as { name: han }, so that the order doesn't matter.
 function yaku(hand: string, ...melds: Meld[]): Record<string, number> {
-  return Object.fromEntries(tileYaku({ hand: h(hand), melds }).map(({ name, han }) => [name, han]));
+  return Object.fromEntries(tileYaku({ hand: h(hand), melds, seatWind: "E", roundWind: "E" }).map(({ name, han }) => [name, han]));
 }
 
 describe("tanyao", () => {

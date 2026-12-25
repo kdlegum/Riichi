@@ -13,6 +13,23 @@
 //
 // "-" means that an open hand can't have it.
 //
+// Then a second group, in the same function:
+//
+//                    closed   open
+//   haku, hatsu, chun   1       1    a triplet of white (P), green (F) or red (C)
+//   seatWind            1       1    a triplet of your own wind
+//   roundWind           1       1    a triplet of the round's wind. If that is also
+//                                    your own wind, you get both.
+//   shousangen          2       2    triplets of two dragons and a pair of the third.
+//                                    The two triplets still count as well.
+//   chanta              2       1    a terminal or honour in every set and in the pair,
+//                                    with at least one honour and at least one run
+//   junchan             3       2    a terminal in every set and in the pair, with no
+//                                    honours, and at least one run
+//   sankantsu           2       2    exactly three kans, of any kind
+//
+// For the winds, Win gets two more fields:  seatWind: Tile;  roundWind: Tile;
+//
 // Add the names to YakuName, and in src/yaku.ts:
 //
 //   meldSet(meld: Meld): HandSet
@@ -38,9 +55,13 @@ const closedKan = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, t
 
 // The yaku for every way to read the hand, each as { name: han }.
 function readings(handText: string, ...melds: Meld[]): Record<string, number>[] {
+  return readingsWithWinds("N", "S", handText, ...melds);
+}
+
+function readingsWithWinds(seatWind: Tile, roundWind: Tile, handText: string, ...melds: Meld[]): Record<string, number>[] {
   const hand = parseHand(handText);
   return splitHand(hand, melds.length).map((split) =>
-    Object.fromEntries(setYaku({ hand, melds }, split).map(({ name, han }) => [name, han])),
+    Object.fromEntries(setYaku({ hand, melds, seatWind, roundWind }, split).map(({ name, han }) => [name, han])),
   );
 }
 
@@ -102,7 +123,7 @@ describe("ryanpeikou", () => {
   });
 
   it("counts the same run four times as two pairs", () => {
-    const all = readings("111122223333m EE");
+    const all = readings("111122223333m 55p");
     expect(all).toHaveLength(2);
     expect(all).toContainEqual({ ryanpeikou: 3 }); // 123m four times
     expect(all).toContainEqual({}); // 111m 222m 333m 123m
@@ -172,7 +193,7 @@ describe("sanshokuDoukou", () => {
   });
 
   it("doesn't mix up honours with numbers", () => {
-    expect(yaku("111m 111p EEE 789s CC")).toEqual({});
+    expect(yaku("111m 111p EEE 456s CC")).toEqual({});
   });
 
   it("doesn't mix up runs and triplets", () => {
@@ -191,5 +212,99 @@ describe("hands with more than one reading", () => {
     expect(open).toHaveLength(2);
     expect(open).toContainEqual({ toitoi: 2 });
     expect(open).toContainEqual({}); // 123m three times, but open
+  });
+});
+
+// The second group starts here.
+
+describe("dragons", () => {
+  it("gives 1 han for a triplet of each dragon", () => {
+    expect(yaku("234m 456p 678s PPP 55p")).toEqual({ haku: 1 });
+    expect(yaku("234m 456p 678s FFF 55p")).toEqual({ hatsu: 1 });
+    expect(yaku("234m 456p 678s CCC 55p")).toEqual({ chun: 1 });
+  });
+
+  it("counts pons and kans, and stays 1 han in an open hand", () => {
+    expect(yaku("234m 456p 678s 55p", pon("P"))).toEqual({ haku: 1 });
+    expect(yaku("234m 456p 678s 55p", closedKan("C"))).toEqual({ chun: 1 });
+  });
+
+  it("gives nothing for a pair", () => {
+    expect(yaku("234m 456p 678s 234s CC")).toEqual({});
+  });
+});
+
+describe("winds", () => {
+  const winds = (seat: Tile, round: Tile, hand: string, ...melds: Meld[]) => readingsWithWinds(seat, round, hand, ...melds)[0];
+
+  it("gives 1 han for a triplet of your own wind", () => {
+    expect(winds("S", "E", "234m 456p 678s SSS 55p")).toEqual({ seatWind: 1 });
+  });
+
+  it("gives 1 han for a triplet of the round's wind", () => {
+    expect(winds("S", "E", "234m 456p 678s 55p", pon("E"))).toEqual({ roundWind: 1 });
+  });
+
+  it("gives both if they are the same wind", () => {
+    expect(winds("E", "E", "234m 456p 678s EEE 55p")).toEqual({ seatWind: 1, roundWind: 1 });
+  });
+
+  it("gives nothing for the other winds", () => {
+    expect(winds("S", "E", "234m 456p 678s WWW 55p")).toEqual({});
+  });
+});
+
+describe("shousangen", () => {
+  it("is 2 han on top of the two dragon triplets", () => {
+    expect(yaku("234m 456p PPP FFF CC")).toEqual({ shousangen: 2, haku: 1, hatsu: 1 });
+    expect(yaku("234m 456p FF", pon("P"), openKan("C"))).toEqual({ shousangen: 2, haku: 1, chun: 1 });
+  });
+
+  it("needs the third dragon as the pair", () => {
+    expect(yaku("234m 456p PPP FFF EE")).toEqual({ haku: 1, hatsu: 1 });
+  });
+});
+
+describe("chanta", () => {
+  it("is 2 han with a terminal or honour in every set and the pair", () => {
+    expect(yaku("123m 789p 123s 999m EE")).toEqual({ chanta: 2 });
+  });
+
+  it("is 1 han in an open hand", () => {
+    expect(yaku("123m 789p 999m EE", chi("3s", "1s", "2s"))).toEqual({ chanta: 1 });
+  });
+
+  it("isn't there if a set or the pair has neither", () => {
+    expect(yaku("123m 789p 234s 999m EE")).toEqual({});
+    expect(yaku("123m 789p 123s WWW 55p")).toEqual({});
+    expect(yaku("123m 789p 999m EE", pon("5s"))).toEqual({});
+  });
+
+  it("isn't there without a run", () => {
+    expect(yaku("111m 999p WWW EE", pon("9s"))).toEqual({ toitoi: 2 });
+  });
+});
+
+describe("junchan", () => {
+  it("is 3 han with a terminal in every set and the pair, instead of chanta", () => {
+    expect(yaku("123m 789p 123s 999m 11p")).toEqual({ junchan: 3 });
+  });
+
+  it("is 2 han in an open hand", () => {
+    expect(yaku("123m 789p 123s 11p", pon("9m"))).toEqual({ junchan: 2 });
+  });
+
+  it("isn't there without a run", () => {
+    expect(yaku("111m 999p 999m 11p", pon("1s"))).toEqual({ toitoi: 2 });
+  });
+});
+
+describe("sankantsu", () => {
+  it("is 2 han for three kans of any kind", () => {
+    expect(yaku("234m EE", openKan("2p"), closedKan("8s"), openKan("5s"))).toEqual({ sankantsu: 2 });
+  });
+
+  it("doesn't count pons", () => {
+    expect(yaku("234m EE", openKan("2p"), closedKan("8s"), pon("5s"))).toEqual({});
   });
 });
