@@ -235,7 +235,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     // 三暗刻
     let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
     if (!win.tsumo) {
-        if (!(split.sets.some((set) => isTileInRun(set.tile, set)))) {
+        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && set.tile === win.winningTile)) {
             ankoCount -= 1;
         }
     }
@@ -256,6 +256,10 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     if (!split.sets.some((set) => isTwoSided(set, win.winningTile))) {
     isPinfu = false;
     }
+    if (isPinfu) {
+        yakus.push({ name: "pinfu", han: 1 });
+    }
+
     return yakus;
 }
 
