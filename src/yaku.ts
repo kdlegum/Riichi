@@ -1,8 +1,10 @@
-import { meldTiles, type Meld } from "./calls.js";
-import { isOpen } from "./riichi.js";
-import { splitHand, type HandSet, type HandSplit } from "./split.js";
-import { CHUNCHANPAI, getSuit, HONORS, isHonor, isTerminal, YAOCHUUHAI, type Tile } from "./tiles.js";
-import { countTiles, indexToTile, isSevenPairs, isThirteenOrphans, tileToIndex } from "./win.js";
+import { type Tile } from "./tiles.js"
+import { type Meld } from "./calls.js"
+import { isOpen } from "./riichi.js"
+import { countTiles, getSuitFromIndex, indexToTile, isSevenPairs, isThirteenOrphans, tileToIndex } from "./win.js";
+import { CHUNCHANPAI, YAOCHUUHAI, TERMINALS, HONORS } from "./tiles.js"
+import { meldTiles } from "./calls.js"
+import { HandSet, HandSplit, splitHand } from "./split.js";
 import { yakumanOf } from "./yakuman.js";
 
 export type Win = {
@@ -55,6 +57,11 @@ export type YakuName = "tanyao"
                      | "kokushi"
                      | "chuuren";
 
+const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
+const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
+const TERMINALS_AS_INDEXES = TERMINALS.map((tile) => tileToIndex(tile));
+const HONORS_AS_INDEXES = HONORS.map((tile) => tileToIndex(tile));
+
 export function meldSet(meld: Meld): HandSet {
     const meldAsIndexes: number[] = meldTiles(meld).map((tile) => tileToIndex(tile));
     if (meld.type === "chi") {
@@ -65,35 +72,47 @@ export function meldSet(meld: Meld): HandSet {
     }
 }
 
-export function tileYaku(win: Win): Yaku[] {
-    const yakus: Yaku[] = [];
-    const wholeHand = [...win.hand, ...win.melds.flatMap(meldTiles)];
-    const hasHonor = wholeHand.some(isHonor);
-    const hasTerminal = wholeHand.some(isTerminal);
-    const numbers = wholeHand.filter((tile) => !isHonor(tile));
-    const isOneSuit = numbers.length > 0 && numbers.every((tile) => getSuit(tile) === getSuit(numbers[0]!));
+export function tileYaku(win: Win) : Yaku[] {
+    const Yaku: Yaku[] = [];
+    const closedHandAsIndexes = win.hand.map((tile) => tileToIndex(tile));
+    const meldTilesAsIndexes = win.melds.flatMap((meld) => meldTiles(meld).map((tile) => tileToIndex(tile)));
+    const handAsIndexes = [...closedHandAsIndexes, ...meldTilesAsIndexes];
 
-    // 断么九
-    if (!hasHonor && !hasTerminal) {
-        yakus.push({ name: "tanyao", han: 1 });
+    // Tanyao
+    const isTanyao: boolean = !handAsIndexes.some((tile) => !CHUNCHANPAI_AS_INDEXES.includes(tile));
+    if (isTanyao) {
+        Yaku.push({ name: "tanyao", han: 1 });
     }
-    // 混老頭
-    if (hasHonor && hasTerminal && numbers.every(isTerminal)) {
-        yakus.push({ name: "honroutou", han: 2 });
+    // Honroutou
+    const isHonroutou: boolean = handAsIndexes.every((tile) => YAOCHUUHAI_AS_INDEXES.includes(tile))
+                                && handAsIndexes.some((tile) => TERMINALS_AS_INDEXES.includes(tile))
+                                && handAsIndexes.some((tile) => HONORS_AS_INDEXES.includes(tile));
+    if (isHonroutou) {
+        Yaku.push({ name: "honroutou", han: 2 });
     }
-    // 混一色
-    if (isOneSuit && hasHonor) {
-        yakus.push({ name: "honitsu", han: isOpen(win.melds) ? 2 : 3 });
+    // Honitsu
+    const firstNumber = handAsIndexes.find((tile) => !HONORS_AS_INDEXES.includes(tile));
+    const isHonitsu: boolean = handAsIndexes.some((tile) => HONORS_AS_INDEXES.includes(tile))
+                            && handAsIndexes.some((tile) => !HONORS_AS_INDEXES.includes(tile))
+                            && handAsIndexes.every((tile) => HONORS_AS_INDEXES.includes(tile) || getSuitFromIndex(tile) === getSuitFromIndex(firstNumber!));
+    if (isHonitsu) {
+        Yaku.push(isOpen(win.melds) ? { name: "honitsu", han: 2 } : { name: "honitsu", han: 3 });
     }
-    // 清一色
-    if (isOneSuit && !hasHonor) {
-        yakus.push({ name: "chinitsu", han: isOpen(win.melds) ? 5 : 6 });
+    // Chinitsu
+    const isChinitsu: boolean = handAsIndexes.some((tile) => !HONORS_AS_INDEXES.includes(tile))
+                                && handAsIndexes.every((tile) => getSuitFromIndex(tile) === getSuitFromIndex(firstNumber!));
+
+    if (isChinitsu) {
+        Yaku.push(isOpen(win.melds) ? { name: "chinitsu", han: 5 } : { name: "chinitsu", han: 6 });
     }
-    // 門前清自摸和
-    if (win.tsumo && !isOpen(win.melds)) {
-        yakus.push({ name: "tsumo", han: 1 });
+
+    // Tsumo
+    const isTsumo: boolean = !isOpen(win.melds) && win.tsumo;
+    if (isTsumo) {
+        Yaku.push({ name: "tsumo", han: 1 });
     }
-    return yakus;
+
+    return Yaku;
 }
 
 // does this set have a terminal or honour in it?
@@ -106,26 +125,12 @@ function touchesEdge(set: HandSet): boolean {
     }
 }
 
-function isTileInRun(tile: Tile, run: HandSet): boolean {
+export function isTileInRun(tile: Tile, run: HandSet): boolean {
     if (run.type !== "run") return false;
     const tileIndex = tileToIndex(run.tile);
     return tileToIndex(tile) === tileIndex 
         || tileToIndex(tile) === tileIndex + 1 
         || tileToIndex(tile) === tileIndex + 2;
-}
-
-export function countKans(melds: readonly Meld[]): number {
-    return melds.filter((meld) => meld.type !== "pon" && meld.type !== "chi").length;
-}
-
-// Closed kans count. A triplet finished by a ron doesn't, unless the tile could have finished a run.
-export function countConcealedTriplets(win: Win, split: HandSplit): number {
-    const triplets = split.sets.filter((set) => set.type === "triplet");
-    const closedKans = win.melds.filter((meld) => meld.type === "closedKan");
-    const inTriplet = triplets.some((set) => tileToIndex(set.tile) === tileToIndex(win.winningTile));
-    const inRun = split.sets.some((set) => isTileInRun(win.winningTile, set));
-    const finishedByRon = !win.tsumo && inTriplet && !inRun;
-    return triplets.length + closedKans.length - (finishedByRon ? 1 : 0);
 }
 
 // could this run have been finished by the winning tile, with a two-sided wait?
@@ -138,8 +143,8 @@ function isTwoSided(set: HandSet, winningTile: Tile): boolean {
         return start % 9 !== 6; // 789 is the exception
     }
 
+    // won on the last tile: 34s in hand, 5s wins
     if (won === start + 2) {
-        // won on the last tile: 34s in hand, 5s wins
         return start % 9 !== 0; // 123 is the exception
     }
 
@@ -203,7 +208,8 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
         yakus.push({ name: "shousangen", han: 2 });
     }
     // 三槓子
-    if (countKans(win.melds) === 3) {
+    const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+    if (kanCount === 3) {
         yakus.push({ name: "sankantsu", han: 2 });
     }
     // 混全帯么九、純全帯么九
@@ -238,7 +244,13 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
         yakus.push({ name: "chanta", han: isOpen(win.melds) ? 1 : 2 });
     }
     // 三暗刻
-    if (countConcealedTriplets(win, split) === 3) {
+    let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
+    if (!win.tsumo) {
+        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
+            ankoCount -= 1;
+        }
+    }
+    if (ankoCount === 3) {
         yakus.push({ name: "sanankou", han: 2 });
     }
     // 平和
@@ -264,16 +276,24 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
 
 export function winReadings(win: Win): Reading[] {
     const readings: Reading[] = [];
-    for (const split of splitHand(win.hand, win.melds.length)) {
-        const yakuman = yakumanOf(win, split);
-        readings.push({ split, yaku: yakuman.length > 0 ? yakuman : [...tileYaku(win), ...setYaku(win, split)] });
+    const handSplits = splitHand(win.hand, win.melds.length);
+    for (const handSplit of handSplits) {
+        if (yakumanOf(win, handSplit).length > 0) {
+            readings.push({ split: handSplit, yaku: [...yakumanOf(win, handSplit)] });
+        } else {
+            readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
+        }
     }
     if (isSevenPairs(win.hand)) {
-        const yakuman = yakumanOf(win, null);
-        readings.push({ split: null, yaku: yakuman.length > 0 ? yakuman : [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+        if (yakumanOf(win, null).length > 0) {
+            readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+        }
+        else {
+            readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+        }
     }
     if (isThirteenOrphans(win.hand)) {
-        readings.push({ split: null, yaku: yakumanOf(win, null) });
+        readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
     }
     return readings;
 }

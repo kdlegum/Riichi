@@ -1,9 +1,10 @@
+import { type Yaku, type Win, isTileInRun } from "./yaku.js"
+import { HandSplit } from "./split.js"
+import { getSuit, HONORS, TERMINALS } from "./tiles.js"
 import { meldTiles } from "./calls.js";
-import { isOpen } from "./riichi.js";
-import type { HandSplit } from "./split.js";
-import { HONORS, TERMINALS } from "./tiles.js";
 import { countTiles, isThirteenOrphans, tileToIndex } from "./win.js";
-import { countConcealedTriplets, countKans, type Win, type Yaku } from "./yaku.js";
+import { isOpen } from "./riichi.js";
+
 
 export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
     const yakuman: Yaku[] = [];
@@ -37,12 +38,19 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
             yakuman.push({ name: "daisuushii", han: 26 });
         }
         // 四槓子
-        if (countKans(win.melds) === 4) {
+        const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+        if (kanCount === 4) {
             yakuman.push({ name: "suukantsu", han: 13 });
         }
         if (!isOpen(win.melds)) {
             // 四暗刻
-            if (countConcealedTriplets(win, split) === 4) {
+            let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
+            if (!win.tsumo) {
+                if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
+                    ankoCount -= 1;
+                }
+            }
+            if (ankoCount === 4) {
                 if (tileToIndex(split.pair) === tileToIndex(win.winningTile)) {
                     yakuman.push({ name: "suuankou", han: 26 });
                 }
@@ -51,13 +59,40 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
                 }
             }
             // 九蓮宝燈
+            let isChuuren: boolean = true;
+            const handSuit = getSuit(win.hand[0]!)
+            let offset: number;
+            switch (handSuit) {
+                case "m":
+                    offset = 0;
+                    break;
+                case "p":
+                    offset = 9;
+                    break;
+                case "s":
+                    offset = 18;
+                    break;
+                case "honor":
+                    isChuuren = false
+                    break;
+            }
+            if (win.melds.length > 0) {
+                isChuuren = false;
+            }
             const pattern = [3, 1, 1, 1, 1, 1, 1, 1, 3];
-            const withoutWinningTile = [...handAsIndexes];
-            withoutWinningTile[tileToIndex(win.winningTile)]!--;
-            for (const start of win.melds.length === 0 ? [0, 9, 18] : []) {
-                if (pattern.every((needed, i) => handAsIndexes[start + i]! >= needed)) {
-                    const allNineWaits = pattern.every((needed, i) => withoutWinningTile[start + i]! === needed);
-                    yakuman.push({ name: "chuuren", han: allNineWaits ? 26 : 13 });
+            const suitCounts = handAsIndexes.slice(offset!, offset! + 9);
+
+            isChuuren = pattern.every((needed, i) => suitCounts[i]! >= needed) ? isChuuren : false;
+
+            if (isChuuren) {
+                let handWithoutWinningTile = [...handAsIndexes];
+                handWithoutWinningTile[tileToIndex(win.winningTile)]!--;
+                const suitCountsHandWithout = handWithoutWinningTile.slice(offset!, offset! + 9);
+                if (pattern.every((needed, i) => suitCountsHandWithout[i]! === needed)) {
+                    yakuman.push({ name: "chuuren", han: 26 });
+                }
+                else {
+                    yakuman.push({ name: "chuuren", han: 13 });
                 }
             }
         }
