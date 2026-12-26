@@ -1,8 +1,8 @@
 import { meldSet, Yaku, type Win, isTileInRun} from "./yaku.js"
 import { HandSplit } from "./split.js"
-import { HONORS, TERMINALS } from "./tiles.js"
+import { getSuit, HONORS, TERMINALS } from "./tiles.js"
 import { meldTiles } from "./calls.js";
-import { countTiles, isThirteenOrphans, tileToIndex } from "./win.js";
+import { countTiles, getSuitFromIndex, isThirteenOrphans, tileToIndex } from "./win.js";
 import { isOpen } from "./riichi.js";
 
 
@@ -59,7 +59,43 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
                 yakuman.push({ name: "suuankou", han: 13 });
                 }
             }
+            // 九蓮宝燈
+            let isChuuren: boolean = true;
+            const handSuit = getSuit(win.hand[0]!)
+            let offset: number;
+            switch (handSuit) {
+                case "m":
+                    offset = 0;
+                    break;
+                case "p":
+                    offset = 9;
+                    break;
+                case "s":
+                    offset = 18;
+                    break;
+                case "honor":
+                    isChuuren = false
+                    break;
+            }
+            if (win.melds.length > 0) {
+                isChuuren = false;
+            }
+            const pattern = [3, 1, 1, 1, 1, 1, 1, 1, 3];
+            const suitCounts = handAsIndexes.slice(offset!, offset! + 9);
 
+            isChuuren = pattern.every((needed, i) => suitCounts[i]! >= needed) ? isChuuren : false;
+
+            if (isChuuren) {
+                let handWithoutWinningTile = [...handAsIndexes];
+                handWithoutWinningTile[tileToIndex(win.winningTile)]!--;
+                const suitCountsHandWithout = handWithoutWinningTile.slice(offset!, offset! + 9);
+                if (pattern.every((needed, i) => suitCountsHandWithout[i]! === needed)) {
+                    yakuman.push({ name: "chuuren", han: 26 });
+                }
+                else {
+                    yakuman.push({ name: "chuuren", han: 13 });
+                }
+            }
         }
     }
     else {

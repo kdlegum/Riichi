@@ -276,30 +276,24 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
 
 export function winReadings(win: Win): Reading[] {
     const readings: Reading[] = [];
-    const yakumanReadings: Reading[] = [];
     const handSplits = splitHand(win.hand, win.melds.length);
     for (const handSplit of handSplits) {
         if (yakumanOf(win, handSplit).length > 0) {
-            yakumanReadings.push({ split: handSplit, yaku: [...yakumanOf(win, handSplit)] });
+            readings.push({ split: handSplit, yaku: [...yakumanOf(win, handSplit)] });
         } else {
             readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
         }
     }
     if (isSevenPairs(win.hand)) {
         if (yakumanOf(win, null).length > 0) {
-            yakumanReadings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+            readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
         }
         else {
-        readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+            readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
         }
     }
     if (isThirteenOrphans(win.hand)) {
         readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
     }
-    if (yakumanReadings.length > 0) {
-        return yakumanReadings;
-    }
-    else {
     return readings;
-    }
 }
