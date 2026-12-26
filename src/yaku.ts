@@ -1,10 +1,11 @@
 import { type Tile } from "./tiles.js"
 import { type Meld } from "./calls.js"
 import { isOpen } from "./riichi.js"
-import { countTiles, findSets, getSuitFromIndex, indexToTile, isSevenPairs, tileToIndex } from "./win.js";
+import { countTiles, findSets, getSuitFromIndex, indexToTile, isSevenPairs, isThirteenOrphans, tileToIndex } from "./win.js";
 import { CHUNCHANPAI, YAOCHUUHAI, TERMINALS, HONORS } from "./tiles.js"
 import { meldTiles } from "./calls.js"
 import { HandSet, HandSplit, splitHand } from "./split.js";
+import { yakumanOf } from "./yakuman.js";
 
 export type Win = {
     hand: Tile[];
@@ -124,7 +125,7 @@ function touchesEdge(set: HandSet): boolean {
     }
 }
 
-function isTileInRun(tile: Tile, run: HandSet): boolean {
+export function isTileInRun(tile: Tile, run: HandSet): boolean {
     if (run.type !== "run") return false;
     const tileIndex = tileToIndex(run.tile);
     return tileToIndex(tile) === tileIndex 
@@ -275,13 +276,30 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
 
 export function winReadings(win: Win): Reading[] {
     const readings: Reading[] = [];
+    const yakumanReadings: Reading[] = [];
     const handSplits = splitHand(win.hand, win.melds.length);
     for (const handSplit of handSplits) {
-        readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
+        if (yakumanOf(win, handSplit).length > 0) {
+            yakumanReadings.push({ split: handSplit, yaku: [...yakumanOf(win, handSplit)] });
+        } else {
+            readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
+        }
     }
     if (isSevenPairs(win.hand)) {
+        if (yakumanOf(win, null).length > 0) {
+            yakumanReadings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+        }
+        else {
         readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+        }
     }
-
+    if (isThirteenOrphans(win.hand)) {
+        readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+    }
+    if (yakumanReadings.length > 0) {
+        return yakumanReadings;
+    }
+    else {
     return readings;
+    }
 }

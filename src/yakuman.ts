@@ -1,8 +1,9 @@
-import { meldSet, Yaku, type Win } from "./yaku.js"
+import { meldSet, Yaku, type Win, isTileInRun} from "./yaku.js"
 import { HandSplit } from "./split.js"
 import { HONORS, TERMINALS } from "./tiles.js"
 import { meldTiles } from "./calls.js";
 import { countTiles, isThirteenOrphans, tileToIndex } from "./win.js";
+import { isOpen } from "./riichi.js";
 
 
 export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
@@ -29,9 +30,40 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
         if (handAsIndexes[tileToIndex("F")]! >= 3 && handAsIndexes[tileToIndex("P")]! >= 3 && handAsIndexes[tileToIndex("C")]! >= 3) {
             yakuman.push({ name: "daisangen", han: 13 });
         }
-        // 
+        // 小四喜, 大四喜
+        const windsInHand = [handAsIndexes[tileToIndex("S")]!, handAsIndexes[tileToIndex("W")]!, handAsIndexes[tileToIndex("N")]!, handAsIndexes[tileToIndex("E")]!];
+        if (windsInHand.filter((count) => count >= 3).length === 3 && windsInHand.filter((count) => count >= 2).length === 4) {
+            yakuman.push({ name: "shousuushii", han: 13 });
+        }
+        else if (windsInHand.filter((count) => count >= 3).length === 4) {
+            yakuman.push({ name: "daisuushii", han: 26 });
+        }
+        // 四槓子
+        const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+        if (kanCount === 4) {
+            yakuman.push({ name: "suukantsu", han: 13 });
+        }
+        if (!isOpen(win.melds)) {
+            // 四暗刻
+            let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
+            if (!win.tsumo) {
+                if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
+                    ankoCount -= 1;
+                }
+            }
+            if (ankoCount === 4) {
+                if (tileToIndex(split.pair) === tileToIndex(win.winningTile)) {
+                    yakuman.push({ name: "suuankou", han: 26 });
+                }
+                else {
+                yakuman.push({ name: "suuankou", han: 13 });
+                }
+            }
+
+        }
     }
     else {
+        // 国士無双
         if (isThirteenOrphans(wholeHand)) {
             let handWithoutWinningTile = [...handAsIndexes];
             handWithoutWinningTile[tileToIndex(win.winningTile)]!--;
