@@ -125,7 +125,7 @@ function touchesEdge(set: HandSet): boolean {
     }
 }
 
-export function isTileInRun(tile: Tile, run: HandSet): boolean {
+function isTileInRun(tile: Tile, run: HandSet): boolean {
     if (run.type !== "run") return false;
     const tileIndex = tileToIndex(run.tile);
     return tileToIndex(tile) === tileIndex 
@@ -149,6 +149,22 @@ function isTwoSided(set: HandSet, winningTile: Tile): boolean {
     }
 
     return false; // the middle tile, or not in this run at all
+}
+
+// how many concealed triplets, counting closed kans
+export function countAnko(win: Win, split: HandSplit): number {
+    let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
+    if (!win.tsumo) {
+        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
+            ankoCount -= 1;
+        }
+    }
+    return ankoCount;
+}
+
+export function countKans(win: Win): number {
+    const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+    return kanCount;
 }
 
 export function setYaku(win: Win, split: HandSplit) : Yaku[] {
@@ -208,7 +224,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
         yakus.push({ name: "shousangen", han: 2 });
     }
     // 三槓子
-    const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+    const kanCount = countKans(win);
     if (kanCount === 3) {
         yakus.push({ name: "sankantsu", han: 2 });
     }
@@ -244,12 +260,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
         yakus.push({ name: "chanta", han: isOpen(win.melds) ? 1 : 2 });
     }
     // 三暗刻
-    let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
-    if (!win.tsumo) {
-        if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
-            ankoCount -= 1;
-        }
-    }
+    const ankoCount = countAnko(win, split);
     if (ankoCount === 3) {
         yakus.push({ name: "sanankou", han: 2 });
     }

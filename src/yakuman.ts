@@ -1,4 +1,4 @@
-import { type Yaku, type Win, isTileInRun } from "./yaku.js"
+import { type Yaku, type Win, countAnko, countKans } from "./yaku.js"
 import { HandSplit } from "./split.js"
 import { getSuit, HONORS, TERMINALS } from "./tiles.js"
 import { meldTiles } from "./calls.js";
@@ -38,18 +38,13 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
             yakuman.push({ name: "daisuushii", han: 26 });
         }
         // 四槓子
-        const kanCount = win.melds.filter((meld) => meld.type === "addedKan" || meld.type === "closedKan" || meld.type === "openKan").length;
+        const kanCount = countKans(win);
         if (kanCount === 4) {
             yakuman.push({ name: "suukantsu", han: 13 });
         }
         if (!isOpen(win.melds)) {
             // 四暗刻
-            let ankoCount = split.sets.filter((set) => set.type==="triplet").length + win.melds.filter((meld) => meld.type==="closedKan").length;
-            if (!win.tsumo) {
-                if (!(split.sets.some((set) => isTileInRun(win.winningTile, set))) && split.sets.some((set) => set.type === "triplet" && tileToIndex(set.tile) === tileToIndex(win.winningTile))) {
-                    ankoCount -= 1;
-                }
-            }
+            const ankoCount = countAnko(win, split);
             if (ankoCount === 4) {
                 if (tileToIndex(split.pair) === tileToIndex(win.winningTile)) {
                     yakuman.push({ name: "suuankou", han: 26 });
