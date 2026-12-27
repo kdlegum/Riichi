@@ -21,7 +21,8 @@
 //
 //   Wait in the middle, at the edge
 //   or on the pair                     +2     (if the winning tile fits in more than one
-//                                              place, one of these is enough)
+//                                              place, one of these is enough. But a hand
+//                                              with pinfu never gets this.)
 //
 // Three exceptions:
 //
@@ -190,6 +191,14 @@ describe("wait", () => {
     expect(fu("ron", "EE 123m 453m", ...RUNS)).toBe(22);
     // 4m finishes the pair, or 456m from 56m.
     expect(fu("ron", "456m 44m", ...RUNS, chi("7s", "8s", "9s"))).toBe(22);
+  });
+});
+
+describe("wait with pinfu", () => {
+  it("adds nothing if the hand has pinfu, even if a bad wait would fit too", () => {
+    // The same 3m as above, but in a closed hand: 345m from 45m makes it pinfu.
+    expect(fu("ron", "567p 456s EE 123m 453m")).toBe(30);
+    expect(fu("tsumo", "567p 456s EE 123m 453m")).toBe(20);
   });
 });
 
