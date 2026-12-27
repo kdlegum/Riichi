@@ -242,7 +242,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         // If want to make the rule that furiten lasts forever after riichi optional, will change this
         const newPassedRon = isRiichi(state, state.turn) ? state.passedRon : state.passedRon.with(state.turn, false);
         
-        const afterDiscard = {
+        let afterDiscard = {
             ...state,
             hands: state.hands.with(state.turn, newHand),
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
@@ -252,6 +252,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
 
         // Who can win on this tile? They get asked before anyone can call it.
         const callers = whoCanRon(afterDiscard);
+        afterDiscard =markMissedWins(afterDiscard, callers);
         if (callers.length > 0) {
             return { ...afterDiscard, phase: "ron", callers };
         }
@@ -355,7 +356,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         });
         const newHand = removeOneTile(state.hands[state.turn]!, action.tile);
 
-        const afterKan: RoundState = {
+        let afterKan: RoundState = {
             ...state,
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
@@ -363,7 +364,10 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             doraCount: kanCount(state) + 1
         };
 
-        return offerKan(afterKan, whoCanRon(afterKan));
+        const callers = whoCanRon(afterKan);
+        afterKan = markMissedWins(afterKan, callers);
+
+        return offerKan(afterKan, callers);
     }
 
     if (action.type === "ron") {
