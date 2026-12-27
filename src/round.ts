@@ -28,6 +28,7 @@ export type RoundState = {
     chankanTile: Tile | null; // the tile of a kan that can be robbed right now
     rules: YakuRules;
     roundWind: "E" | "S";
+    rinshan: boolean;
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -85,7 +86,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): Round
         doraCount: 1,
         chankanTile: null,
         rules: rules,
-        roundWind: "E"
+        roundWind: "E",
+        rinshan: false
     };
 }
 
@@ -203,6 +205,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
                 // spot so that the dora indicators never move.
                 deadWall: state.deadWall.with(spot, state.liveWall.at(-1)!),
                 liveWall: state.liveWall.slice(0, -1),
+                rinshan: false,
                 phase: "discard",
             };
         }
@@ -313,6 +316,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             discards: state.discards.with(state.turn, pond.slice(0, -1)),
             callers: [],
             turn: seat,
+            rinshan: true
         };
     }
     if (action.type === "closedKan") {
@@ -333,7 +337,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
             hands: state.hands.with(state.turn, hand),
             doraCount: kanCount(state) + 2,
-            chankanTile: action.consumed[0]!
+            chankanTile: action.consumed[0]!,
+            rinshan: true
         };
 
         // Only thirteen orphans can rob a closed kan.
@@ -361,7 +366,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             melds: state.melds.with(state.turn, melds),
             hands: state.hands.with(state.turn, newHand),
             chankanTile: action.tile,
-            doraCount: kanCount(state) + 1
+            doraCount: kanCount(state) + 1,
+            rinshan: true
         };
 
         const callers = whoCanRon(afterKan);
@@ -485,9 +491,25 @@ export function isFuriten(state: RoundState, seat: number): boolean {
 export function winOf(state: RoundState, seat: number): Win {
 
     const roundYaku: Yaku[] = [];
-
+    // Riichi
     if (state.riichi[seat]) {
         roundYaku.push({name: "riichi", han: 1})
+    }
+    // Chankan
+    if (state.chankanTile) {
+        roundYaku.push({name: "chankan", han: 1});
+    }
+    // Haitei
+    if (state.turn === seat && state.liveWall.length === 0) {
+        roundYaku.push({name: "haitei", han: 1});
+    }
+    // Houtei
+    if (state.turn !== seat && state.liveWall.length === 0) {
+        roundYaku.push({name: "houtei", han: 1});
+    }
+    // Rinshan
+    if (state.rinshan) {
+        roundYaku.push({name: "rinshan", han: 1});
     }
 
     if (state.turn === seat) {

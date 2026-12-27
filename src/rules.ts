@@ -57,7 +57,11 @@ export const STANDARD_RULES: YakuRules = {
     daichikurin: { on: false, closed: 13, open: 0 }, // 大竹林
     daisuurin: { on: false, closed: 13, open: 0 }, // 大数隣
     // Round yaku
-    riichi: { on: true, closed: 1, open: 0}
+    riichi: { on: true, closed: 1, open: 0},
+    chankan: {on: true, closed: 1, open: 1},
+    haitei: {on: true, closed: 1, open: 1},
+    houtei: {on: true, closed: 1, open: 1},
+    rinshan: {on: true, closed: 1, open: 1}
 };
 
 // What a hand gets instead if the yaku on the left is off.
