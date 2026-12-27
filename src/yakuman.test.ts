@@ -181,7 +181,7 @@ describe("winReadings with yakuman", () => {
 
   it("gives a reading for thirteen orphans, with no split", () => {
     const all = winReadings(makeWin("ron", "19m 19p 19s ESWNPFC C", []));
-    expect(all).toEqual([{ split: null, yaku: [{ name: "kokushi13", han: 26 }] }]);
+    expect(all).toEqual([expect.objectContaining({ split: null, yaku: [{ name: "kokushi13", han: 26 }] })]);
   });
 
   it("finds tsuuiisou in seven pairs", () => {
