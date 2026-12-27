@@ -55,7 +55,16 @@ export type YakuName = "tanyao"
                      | "suukantsu"
                      | "suuankou"
                      | "kokushi"
-                     | "chuuren";
+                     | "chuuren"
+                     | "suuankouTanki"
+                     | "kokushi13"
+                     | "junseiChuuren"
+                     | "sanrenkou"
+                     | "benikujaku"
+                     | "daichisei"
+                     | "daisharin"
+                     | "daichikurin"
+                     | "daisuurin";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
