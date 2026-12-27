@@ -16,7 +16,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
             yakuman.push({ name: "daishichisei", han: 26 })
         }
         else {
-        yakuman.push({ name: "tsuuiisou", han: 13 });
+            yakuman.push({ name: "tsuuiisou", han: 13 });
         }
     }
     // 清老頭
@@ -28,7 +28,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
         yakuman.push({ name: "ryuuiisou", han: 13 });
     }
     // 紅孔雀　（ローカル）
-    if (wholeHand.every((tile) => ["1s", "5s", "7s", "9s", "C"].includes(tile))) {
+    if (wholeHand.every((tile) => ["1s", "5s", "5sr", "7s", "9s", "C"].includes(tile))) {
         yakuman.push({ name: "benikujaku", han: 13})
     }
     // From the sets
@@ -113,17 +113,17 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
                 yakuman.push({ name: "kokushi", han: 13 });
             }
         }
-        // 大数隣、大竹林、大車輪
-        if (isSevenPairs(wholeHand)) {
-            if ([1, 2, 3, 4, 5, 6, 7].every((i) => handAsIndexes[i] === 2)) {
-                yakuman.push({ name: "daisuurin", han: 13 });
-            }
-            else if ([10, 11, 12, 13, 14, 15, 16].every((i) => handAsIndexes[i] === 2)) {
-                yakuman.push({ name: "daisharin", han: 13 });
-            }
-            else if ([17, 18, 19, 20, 21, 22, 23].every((i) => handAsIndexes[i] === 2)) {
-                yakuman.push({ name: "daichikurin", han: 13 });
-            }
+    }
+    // 大数隣、大竹林、大車輪
+    if (isSevenPairs(wholeHand)) {
+        if ([1, 2, 3, 4, 5, 6, 7].every((i) => handAsIndexes[i] === 2)) {
+            yakuman.push({ name: "daisuurin", han: 13 });
+        }
+        else if ([10, 11, 12, 13, 14, 15, 16].every((i) => handAsIndexes[i] === 2)) {
+            yakuman.push({ name: "daisharin", han: 13 });
+        }
+        else if ([19, 20, 21, 22, 23, 24, 25].every((i) => handAsIndexes[i] === 2)) {
+            yakuman.push({ name: "daichikurin", han: 13 });
         }
     }
 
