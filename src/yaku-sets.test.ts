@@ -205,12 +205,12 @@ describe("hands with more than one reading", () => {
   it("gives each reading its own yaku", () => {
     const closed = readings("456p EE 111222333m");
     expect(closed).toHaveLength(2);
-    expect(closed).toContainEqual({}); // three triplets and a run
+    expect(closed).toContainEqual({ sanrenkou: 2 }); // three triplets and a run
     expect(closed).toContainEqual({ iipeikou: 1 }); // 123m three times
 
     const open = readings("EE 111222333m", pon("5p"));
     expect(open).toHaveLength(2);
-    expect(open).toContainEqual({ toitoi: 2 });
+    expect(open).toContainEqual({ toitoi: 2, sanrenkou: 2 });
     expect(open).toContainEqual({}); // 123m three times, but open
   });
 });

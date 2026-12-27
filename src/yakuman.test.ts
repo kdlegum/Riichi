@@ -5,7 +5,7 @@
 // 13 han, and a double one as 26. (Mahjong Soul's rules have four double ones.)
 //
 //   From the tiles:
-//     tsuuiisou      13    only honours (seven pairs of honours counts too)
+//     tsuuiisou      13    only honours (seven pairs of them is daichisei instead)
 //     chinroutou     13    only terminals
 //     ryuuiisou      13    only green tiles: 2s 3s 4s 6s 8s and F. You don't need F.
 //
@@ -73,7 +73,7 @@ const readings = (how: "ron" | "tsumo", handText: string, ...melds: Meld[]) =>
 describe("yakuman from the tiles", () => {
   it("tsuuiisou: only honours", () => {
     expect(yakuman("ron", "EEE CC", pon("S"), pon("P"), pon("N"))).toEqual({ tsuuiisou: 13 });
-    expect(yakuman("ron", "EE SS WW NN PP FF CC")).toEqual({ tsuuiisou: 13 });
+    expect(yakuman("ron", "EE SS WW NN PP FF CC")).toEqual({ daichisei: 13 }); // see custom-yaku.test.ts
     expect(yakuman("ron", "EEE CC", pon("S"), pon("P"), pon("1m"))).toEqual({});
   });
 
