@@ -135,7 +135,7 @@ function touchesEdge(set: HandSet): boolean {
     }
 }
 
-function isTileInRun(tile: Tile, run: HandSet): boolean {
+export function isTileInRun(tile: Tile, run: HandSet): boolean {
     if (run.type !== "run") return false;
     const tileIndex = tileToIndex(run.tile);
     return tileToIndex(tile) === tileIndex 
@@ -144,7 +144,7 @@ function isTileInRun(tile: Tile, run: HandSet): boolean {
 }
 
 // could this run have been finished by the winning tile, with a two-sided wait?
-function isTwoSided(set: HandSet, winningTile: Tile): boolean {
+export function isTwoSided(set: HandSet, winningTile: Tile): boolean {
     const start = tileToIndex(set.tile);
     const won = tileToIndex(winningTile);
 
