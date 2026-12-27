@@ -52,7 +52,7 @@ export const STANDARD_RULES: YakuRules = {
     // extra yaku
     sanrenkou: { on: false, closed: 2, open: 2 }, // 三連刻
     benikujaku: { on: false, closed: 13, open: 13 }, // 紅孔雀
-    daichisei: { on: false, closed: 13, open: 0 }, // 大七星
+    daishichisei: { on: false, closed: 26, open: 0 }, // 大七星
     daisharin: { on: false, closed: 13, open: 0 }, // 大車輪
     daichikurin: { on: false, closed: 13, open: 0 }, // 大竹林
     daisuurin: { on: false, closed: 13, open: 0 }, // 大数隣
@@ -66,7 +66,7 @@ export const FALLBACKS: Partial<Record<YakuName, YakuName>> = {
     suuankouTanki: "suuankou",
     kokushi13: "kokushi",
     junseiChuuren: "chuuren",
-    daichisei: "tsuuiisou",
+    daishichisei: "tsuuiisou",
 };
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {

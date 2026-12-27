@@ -62,7 +62,7 @@ export type YakuName = "tanyao"
                      | "junseiChuuren"
                      | "sanrenkou"
                      | "benikujaku"
-                     | "daichisei"
+                     | "daishichisei"
                      | "daisharin"
                      | "daichikurin"
                      | "daisuurin";
@@ -189,6 +189,11 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     }
     if (numPairs === 2 && !isOpen(win.melds)) {
         yakus.push({ name: "ryanpeikou", han: 3 });
+    }
+    // 三連刻
+    const isSanRenkou = [0, 9, 18].some((offset) => [0, 1, 2, 3, 4, 5, 6].some((i) => tripletCounts[i + offset]! >= 1 && tripletCounts[i + offset + 1]! >= 1 && tripletCounts[i + offset + 2]! >= 1));
+    if (isSanRenkou) {
+        yakus.push({ name: "sanrenkou", han: 2 });
     }
     // 対々和
     const numTriplets = tripletCounts.reduce((a, b) => a + b, 0);
