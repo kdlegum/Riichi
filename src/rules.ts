@@ -68,3 +68,29 @@ export const FALLBACKS: Partial<Record<YakuName, YakuName>> = {
     junseiChuuren: "chuuren",
     daichisei: "tsuuiisou",
 };
+
+function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
+    if (!rules[name].on) {
+        return 0;
+    }
+    return open ? rules[name].open : rules[name].closed;
+}
+
+export function applyRules(yaku: Yaku[], rules: YakuRules, open: boolean): Yaku[] {
+    const ansYaku: Yaku[] = [];
+    
+    for (const y of yaku) {
+        const han = hanOf(y.name, rules, open);
+        if (han > 0) {
+            ansYaku.push({ ...y, han });
+        }
+        else {
+            if (FALLBACKS[y.name]) {
+                if (hanOf(FALLBACKS[y.name]!, rules, open) > 0) {
+                    ansYaku.push({ name: FALLBACKS[y.name]!, han: hanOf(FALLBACKS[y.name]!, rules, open) });
+                }
+            }
+        }
+    }
+    return ansYaku;
+}

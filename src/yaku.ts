@@ -6,6 +6,7 @@ import { CHUNCHANPAI, YAOCHUUHAI, TERMINALS, HONORS } from "./tiles.js"
 import { meldTiles } from "./calls.js"
 import { HandSet, HandSplit, splitHand } from "./split.js";
 import { yakumanOf } from "./yakuman.js";
+import { applyRules, STANDARD_RULES, type YakuRules } from "./rules.js";
 
 export type Win = {
     hand: Tile[];
@@ -234,7 +235,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     }
     // 三槓子
     const kanCount = countKans(win);
-    if (kanCount === 3) {
+    if (kanCount >= 3) {
         yakus.push({ name: "sankantsu", han: 2 });
     }
     // 混全帯么九、純全帯么九
@@ -270,7 +271,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     }
     // 三暗刻
     const ankoCount = countAnko(win, split);
-    if (ankoCount === 3) {
+    if (ankoCount >= 3) {
         yakus.push({ name: "sanankou", han: 2 });
     }
     // 平和
@@ -294,26 +295,29 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     return yakus;
 }
 
-export function winReadings(win: Win): Reading[] {
+export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Reading[] {
     const readings: Reading[] = [];
+    const open = isOpen(win.melds);
     const handSplits = splitHand(win.hand, win.melds.length);
     for (const handSplit of handSplits) {
-        if (yakumanOf(win, handSplit).length > 0) {
-            readings.push({ split: handSplit, yaku: [...yakumanOf(win, handSplit)] });
+        const yakuman = applyRules(yakumanOf(win, handSplit), rules, open);
+        if (yakuman.length > 0) {
+            readings.push({ split: handSplit, yaku: yakuman });
         } else {
-            readings.push({ split: handSplit, yaku: [...tileYaku(win), ...setYaku(win, handSplit)] });
+            readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit)], rules, open) });
         }
     }
     if (isSevenPairs(win.hand)) {
-        if (yakumanOf(win, null).length > 0) {
-            readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+        const yakuman = applyRules(yakumanOf(win, null), rules, open);
+        if (yakuman.length > 0) {
+            readings.push({ split: null, yaku: yakuman });
         }
         else {
-            readings.push({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)] });
+            readings.push({ split: null, yaku: applyRules([{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)], rules, open) });
         }
     }
     if (isThirteenOrphans(win.hand)) {
-        readings.push({ split: null, yaku: [...yakumanOf(win, null)] });
+        readings.push({ split: null, yaku: applyRules(yakumanOf(win, null), rules, open) });
     }
     return readings;
 }

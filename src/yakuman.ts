@@ -47,7 +47,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
             const ankoCount = countAnko(win, split);
             if (ankoCount === 4) {
                 if (tileToIndex(split.pair) === tileToIndex(win.winningTile)) {
-                    yakuman.push({ name: "suuankou", han: 26 });
+                    yakuman.push({ name: "suuankouTanki", han: 26 });
                 }
                 else {
                     yakuman.push({ name: "suuankou", han: 13 });
@@ -84,7 +84,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
                 handWithoutWinningTile[tileToIndex(win.winningTile)]!--;
                 const suitCountsHandWithout = handWithoutWinningTile.slice(offset!, offset! + 9);
                 if (pattern.every((needed, i) => suitCountsHandWithout[i]! === needed)) {
-                    yakuman.push({ name: "chuuren", han: 26 });
+                    yakuman.push({ name: "junseiChuuren", han: 26 });
                 }
                 else {
                     yakuman.push({ name: "chuuren", han: 13 });
@@ -98,7 +98,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
             let handWithoutWinningTile = [...handAsIndexes];
             handWithoutWinningTile[tileToIndex(win.winningTile)]!--;
             if (handWithoutWinningTile.every((count) => count <= 1)) {
-                yakuman.push({ name: "kokushi", han: 26 });
+                yakuman.push({ name: "kokushi13", han: 26 });
             }
             else {
                 yakuman.push({ name: "kokushi", han: 13 });
