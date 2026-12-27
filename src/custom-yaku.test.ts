@@ -7,14 +7,14 @@
 //
 //   In yakumanOf (src/yakuman.ts):
 //     benikujaku    紅孔雀     yakuman   only 1s 5s 7s 9s and C
-//     daichisei     大七星     yakuman   all seven honours as seven pairs. It takes the
+//     daishichisei  大七星     double    all seven honours as seven pairs. It takes the
 //                                       place of tsuuiisou, so only this one is found.
 //     daisharin     大車輪     yakuman   two each of 2p to 8p
 //     daichikurin   大竹林     yakuman   two each of 2s to 8s
 //     daisuurin     大数隣     yakuman   two each of 2m to 8m
 //
 // Your checks always find these, just like the other yaku. Whether they count is up to
-// the rules, and STANDARD_RULES has them off. (If daichisei is off, FALLBACKS already
+// the rules, and STANDARD_RULES has them off. (If daishichisei is off, FALLBACKS already
 // gives the hand tsuuiisou.)
 //
 // 22334455667788p is seven pairs and can also be split into sets in a few ways. The last
@@ -97,9 +97,9 @@ describe("benikujaku", () => {
   });
 });
 
-describe("daichisei", () => {
-  it("is a yakuman for all seven honours in pairs, instead of tsuuiisou", () => {
-    expect(readings(withYaku("daichisei"), "EE SS WW NN PP FF CC")).toEqual([{ daichisei: 13 }]);
+describe("daishichisei", () => {
+  it("is a double yakuman for all seven honours in pairs, instead of tsuuiisou", () => {
+    expect(readings(withYaku("daishichisei"), "EE SS WW NN PP FF CC")).toEqual([{ daishichisei: 26 }]);
   });
 
   it("is tsuuiisou with the standard rules", () => {
@@ -107,7 +107,7 @@ describe("daichisei", () => {
   });
 
   it("isn't there for sets of honours", () => {
-    expect(readings(withYaku("daichisei"), "EEE CC", pon("S"), pon("P"), pon("N"))).toEqual([{ tsuuiisou: 13 }]);
+    expect(readings(withYaku("daishichisei"), "EEE CC", pon("S"), pon("P"), pon("N"))).toEqual([{ tsuuiisou: 13 }]);
   });
 });
 
