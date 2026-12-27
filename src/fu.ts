@@ -1,6 +1,5 @@
-
 import { isOpen } from "./riichi.js";
-import { countTiles, tileToIndex, indexToTile } from "./win.js";
+import { tileToIndex } from "./win.js";
 import { type Reading, type Win, isTwoSided, meldSet, isTileInRun } from "./yaku.js"
 import { YAOCHUUHAI } from "./tiles.js"
 
@@ -27,7 +26,7 @@ export function countFu(win: Win, reading: Reading): number {
         }
         if (tileToIndex(reading.split.pair) === tileToIndex(win.winningTile) || 
             reading.split.sets.some((set) => 
-                set.type === "run" && [set.tile, indexToTile(tileToIndex(set.tile) + 1), indexToTile(tileToIndex(set.tile) + 2)].includes(win.winningTile) && !isTwoSided(set, win.winningTile)
+                isTileInRun(win.winningTile, set) && !isTwoSided(set, win.winningTile)
             )) {
             fu += 2;
         }

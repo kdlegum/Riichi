@@ -186,6 +186,10 @@ describe("wait", () => {
     expect(fu("ron", "678m 234m 50s", ...RUNS)).toBe(22);
   });
 
+  it("adds 2 for a red five in the middle", () => {
+    expect(fu("ron", "EE 567m 460s", ...RUNS)).toBe(22);
+  });
+
   it("adds 2 if at least one way to finish the hand was a bad wait", () => {
     // 3m finishes 123m from 12m, or 345m from 45m.
     expect(fu("ron", "EE 123m 453m", ...RUNS)).toBe(22);
