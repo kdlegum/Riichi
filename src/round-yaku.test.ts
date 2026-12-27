@@ -153,6 +153,14 @@ describe("part 1: rinshan", () => {
     expect(yakuNames(state, 0)).toEqual(["rinshan"]);
   });
 
+  it("is not for a ron on the tile thrown after a kan", () => {
+    const deadWall: Tile[] = ["4m", ...startRound(SEED).deadWall.slice(1)];
+    const hands = ["123m 456p 789s 5s N", QUIET, "23m 456p 789s PPP 55s", QUIET].map(parseHand);
+    const state = play(start({ deadWall, hands }), KAN, DRAW, discard("4m"));
+    expect(state.phase).toBe("ron");
+    expect(yakuNames(state, 2)).toEqual(["haku"]);
+  });
+
   it("is over once the next player draws", () => {
     const south = "123m 456p 789s NNN 5s";
     const deadWall: Tile[] = ["C", ...startRound(SEED).deadWall.slice(1)];
