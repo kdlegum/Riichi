@@ -1,14 +1,14 @@
-import { Reading, type Win, winReadings } from "./yaku.js"
+import { type Reading, type Win, winReadings } from "./yaku.js"
 import { type YakuRules, STANDARD_RULES } from "./rules.js";
 import { fuOf } from "./fu.js"
 
-function roundUpTo100(n: number) {
+function roundUpTo100(n: number): number {
     return Math.ceil(n / 100) * 100;
 }
 
-export function basePoints(han: number, fu: number, yakuman: boolean=false) {
+export function basePoints(han: number, fu: number, yakuman: boolean=false): number {
     if (yakuman && han >= 13) {
-        return 8000 * han/13
+        return 8000 * Math.floor(han/13);
     }
     if (han === 0) { return 0; }
     if (han <= 4) {

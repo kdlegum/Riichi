@@ -84,6 +84,7 @@ describe("basePoints", () => {
     expect(basePoints(13, 30, true)).toBe(8000);
     expect(basePoints(26, 30, true)).toBe(16000);
     expect(basePoints(39, 30, true)).toBe(24000);
+    expect(basePoints(20, 30, true)).toBe(8000);
   });
 
   it("pays a yakuman that is worth less than 13 han like a normal hand", () => {

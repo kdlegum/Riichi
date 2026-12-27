@@ -57,7 +57,7 @@ export function countFu(win: Win, reading: Reading): number {
     return fu;
 }
 
-export function fuOf(win: Win, reading: Reading) {
+export function fuOf(win: Win, reading: Reading): number {
     const baseFu = countFu(win, reading);
     if (baseFu === 25) {
         return 25;
