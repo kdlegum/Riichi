@@ -241,6 +241,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         const newHand = removeOneTile(hand, action.tile);
         // If want to make the rule that furiten lasts forever after riichi optional, will change this
         const newPassedRon = isRiichi(state, state.turn) ? state.passedRon : state.passedRon.with(state.turn, false);
+        
         const afterDiscard = {
             ...state,
             hands: state.hands.with(state.turn, newHand),
@@ -377,6 +378,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
+      
         // throw first, then lock the hand: the tile you declare with can be any tile
         return { ...applyAction(state, { type: "discard", tile: action.tile }), riichi: state.riichi.with(state.turn, true) };
     }
@@ -506,4 +508,15 @@ export function winOf(state: RoundState, seat: number): Win {
             roundYaku: roundYaku
          };
     }
+}
+
+function markMissedWins(state: RoundState, callers: number[]): RoundState {
+    // For 巡内フリテン, every player who waits for that tile but isn't in callers gets passedRon = true.
+    let playerWaits: Tile[][] = [];
+    for (let i = 0; i < state.hands.length; i++) {
+        playerWaits.push(waits(state.hands[i]!, state.melds[i]!.length));
+    }
+    const tile = indexToTile(tileToIndex(tileOnOffer(state)));
+    const newPassedRon = state.passedRon.map((passed, index) => passed || playerWaits[index]!.includes(tile) && !callers.includes(index) && state.turn !== index);
+    return { ...state, passedRon: newPassedRon };
 }
