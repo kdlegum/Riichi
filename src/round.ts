@@ -8,6 +8,7 @@ import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, YakuRules } from "./rules.js";
+import { bestScore } from "./points.js"
 
 
 export type RoundState = {
@@ -114,9 +115,12 @@ function tileOnOffer(state: RoundState): Tile {
     return state.chankanTile ?? lastDiscard(state);
 }
 
+function canWin(state: RoundState, seat: number): boolean {
+    return bestScore(winOf(state, seat), state.rules) !== null;
+}
+
 function canRon(state: RoundState, seat: number): boolean {
-    const hand = [...state.hands[seat]!, tileOnOffer(state)];
-    return isWinningHand(hand, state.melds[seat]!.length) && !isFuriten(state, seat);
+    return canWin(state, seat) && !isFuriten(state, seat);
 }
 
 // Everyone who can win on the tile on offer, in turn order.
@@ -259,7 +263,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         }
 
         const hand = state.hands[state.turn]!;
-        if (!isWinningHand(hand, state.melds[state.turn]!.length)) {
+        if (!canWin(state, state.turn)) {
             throw new Error(`Player ${state.turn} cannot declare tsumo with hand ${hand}`);
         }
         return {
@@ -387,7 +391,7 @@ export function legalActions(state: RoundState): Action[] {
     if (state.phase === "discard" || state.phase === "discardAfterCall") {
         const actions: Action[] = [];
         const hand = state.hands[state.turn]!;
-        if (state.phase === "discard" && isWinningHand(hand, state.melds[state.turn]!.length)) {
+        if (state.phase === "discard" && canWin(state, state.turn)) {
             actions.push({ type: "tsumo" });
         }
         if (state.phase === "discard" && canKan(state)) {
@@ -400,7 +404,7 @@ export function legalActions(state: RoundState): Action[] {
         }
 
         // in riichi you can only throw the tile you just drew
-        if (isRiichi(state, state.turn)) {
+        if (state.riichi[state.turn]) {
             actions.push({ type: "discard", tile: hand.at(-1)! });
             return actions;
         }
@@ -488,6 +492,7 @@ export function winOf(state: RoundState, seat: number): Win {
             roundWind: state.roundWind, 
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
             winningTile: state.hands[seat]!.at(-1)!,
+            roundYaku: roundYaku
          };
     }
     else {
@@ -497,6 +502,8 @@ export function winOf(state: RoundState, seat: number): Win {
             melds: state.melds[seat]!, 
             roundWind: state.roundWind, 
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
-            winningTile: tileOnOffer(state) };
+            winningTile: tileOnOffer(state),
+            roundYaku: roundYaku
+         };
     }
 }
