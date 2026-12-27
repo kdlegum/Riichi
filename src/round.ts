@@ -506,7 +506,7 @@ export function winOf(state: RoundState, seat: number): Win {
         roundYaku.push({name: "houtei", han: 1});
     }
     // Rinshan
-    if (state.rinshan) {
+    if (state.rinshan && state.turn === seat) {
         roundYaku.push({name: "rinshan", han: 1});
     }
 
