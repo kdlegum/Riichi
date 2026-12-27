@@ -2,13 +2,13 @@
 import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
-import { indexToTile, isThirteenOrphans, isWinningHand, tileToIndex, waits } from "./win.js";
+import { indexToTile, isThirteenOrphans, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
-import { Win, Yaku } from "./yaku.js";
-import { STANDARD_RULES, YakuRules } from "./rules.js";
-import { bestScore } from "./points.js"
+import type { Win, Yaku } from "./yaku.js";
+import { STANDARD_RULES, type YakuRules } from "./rules.js";
+import { bestScore } from "./points.js";
 
 
 export type RoundState = {
@@ -404,7 +404,7 @@ export function legalActions(state: RoundState): Action[] {
         }
 
         // in riichi you can only throw the tile you just drew
-        if (state.riichi[state.turn]) {
+        if (isRiichi(state, state.turn)) {
             actions.push({ type: "discard", tile: hand.at(-1)! });
             return actions;
         }
