@@ -162,15 +162,22 @@ describe("part 1: rinshan", () => {
   });
 
   it("is over once the next player draws", () => {
-    const south = "123m 456p 789s NNN 5s";
-    const deadWall: Tile[] = ["C", ...startRound(SEED).deadWall.slice(1)];
-    const state = play(
-      { ...start({ deadWall }), hands: ["123m 456p 789s 5s F", south, QUIET, QUIET].map(parseHand), liveWall: ["5s", "1m", "2m", "3m"], melds: [[pon("W", 3)], [], [], []] },
-      discard("F"),
-    );
-    const afterKan = play({ ...state, rinshan: true }, DRAW);
-    expect(afterKan.rinshan).toBe(false);
-    expect(yakuNames(afterKan, 1)).toEqual(["tsumo"]);
+    // East throws the F they get after the kan. Then South draws a 5s and wins.
+    const deadWall: Tile[] = ["F", ...startRound(SEED).deadWall.slice(1)];
+    const hands = ["123m 456p 789s 5s N", "123m 456p 789s WWW 5s", QUIET, QUIET].map(parseHand);
+    const state = play(start({ deadWall, hands, liveWall: ["5s", "1m", "2m", "3m"] }), KAN, DRAW, discard("F"), DRAW);
+    expect(state.rinshan).toBe(false);
+    expect(yakuNames(state, 1)).toEqual(["tsumo"]);
+  });
+
+  it("is not for robbing the second of two kans", () => {
+    // East kans, draws the replacement tile and kans again. West robs that one.
+    const deadWall: Tile[] = ["4m", ...startRound(SEED).deadWall.slice(1)];
+    const hands = ["456p 789s 5s N", QUIET, "23m 456p 789s WW 55s W", QUIET].map(parseHand);
+    const melds = [[pon("N", 3), pon("4m", 3)], [], [], []];
+    const state = play(start({ deadWall, hands, melds }), KAN, DRAW, { type: "addedKan", tile: "4m" });
+    expect(state.phase).toBe("ron");
+    expect(yakuNames(state, 2)).toEqual(["chankan", "seatWind"]);
   });
 });
 
