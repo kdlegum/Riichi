@@ -22,7 +22,7 @@ export type Yaku = {
     han: number
 }
 
-export type Reading = { split: HandSplit | null; yaku: Yaku[] };
+export type Reading = { split: HandSplit | null; yaku: Yaku[]; yakuman: boolean };
 
 export type YakuName = "tanyao" 
                      | "honroutou" 
@@ -135,7 +135,7 @@ function touchesEdge(set: HandSet): boolean {
     }
 }
 
-function isTileInRun(tile: Tile, run: HandSet): boolean {
+export function isTileInRun(tile: Tile, run: HandSet): boolean {
     if (run.type !== "run") return false;
     const tileIndex = tileToIndex(run.tile);
     return tileToIndex(tile) === tileIndex 
@@ -144,7 +144,7 @@ function isTileInRun(tile: Tile, run: HandSet): boolean {
 }
 
 // could this run have been finished by the winning tile, with a two-sided wait?
-function isTwoSided(set: HandSet, winningTile: Tile): boolean {
+export function isTwoSided(set: HandSet, winningTile: Tile): boolean {
     const start = tileToIndex(set.tile);
     const won = tileToIndex(winningTile);
 
@@ -307,22 +307,23 @@ export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Readin
     for (const handSplit of handSplits) {
         const yakuman = applyRules(yakumanOf(win, handSplit), rules, open);
         if (yakuman.length > 0) {
-            readings.push({ split: handSplit, yaku: yakuman });
+            readings.push({ split: handSplit, yaku: yakuman, yakuman: true });
         } else {
-            readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit)], rules, open) });
+            readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit)], rules, open), yakuman: false });
         }
     }
     if (isSevenPairs(win.hand)) {
         const yakuman = applyRules(yakumanOf(win, null), rules, open);
         if (yakuman.length > 0) {
-            readings.push({ split: null, yaku: yakuman });
+            readings.push({ split: null, yaku: yakuman, yakuman: true });
         }
         else {
-            readings.push({ split: null, yaku: applyRules([{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)], rules, open) });
+            readings.push({ split: null, yaku: applyRules([{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)], rules, open), yakuman: false });
         }
     }
     if (isThirteenOrphans(win.hand)) {
-        readings.push({ split: null, yaku: applyRules(yakumanOf(win, null), rules, open) });
+        const yakuman = applyRules(yakumanOf(win, null), rules, open);
+        readings.push({ split: null, yaku: yakuman, yakuman: yakuman.length > 0 });
     }
     return readings;
 }

@@ -184,7 +184,7 @@ describe("winReadings", () => {
 
   it("gives chiitoitsu for seven pairs, with no split", () => {
     const all = readings("1133m 5577p 99s EENN");
-    expect(all).toEqual([{ split: null, yaku: [{ name: "chiitoitsu", han: 2 }] }]);
+    expect(all).toEqual([expect.objectContaining({ split: null, yaku: [{ name: "chiitoitsu", han: 2 }] })]);
   });
 
   it("lets chiitoitsu come together with yaku from the tiles", () => {
