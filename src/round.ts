@@ -29,6 +29,7 @@ export type RoundState = {
     rules: YakuRules;
     roundWind: "E" | "S";
     rinshan: boolean;
+    doubleRiichi: boolean[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -87,7 +88,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): Round
         chankanTile: null,
         rules: rules,
         roundWind: "E",
-        rinshan: false
+        rinshan: false,
+        doubleRiichi: [false, false, false, false]
     };
 }
 
@@ -194,7 +196,6 @@ function nextRonAnswer(state: RoundState): RoundState {
 
 export function applyAction(state: RoundState, action: Action): RoundState {
     if (action.type === "draw") {
-
         if (state.phase === "drawAfterKan") {
             const spot = kanCount(state) - 1; // the kan we just made is already counted
             const hand = state.hands[state.turn]!;
@@ -386,6 +387,9 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
+        if (state.melds.flat().length === 0 && state.discards[state.turn]!.length === 0) {
+            return { ...applyAction(state, { type: "discard", tile: action.tile }), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+        }
 
         // throw first, then lock the hand: the tile you declare with can be any tile
         return { ...applyAction(state, { type: "discard", tile: action.tile }), riichi: state.riichi.with(state.turn, true) };
@@ -489,8 +493,12 @@ export function isFuriten(state: RoundState, seat: number): boolean {
 export function winOf(state: RoundState, seat: number): Win {
 
     const roundYaku: Yaku[] = [];
+    // Double riichi
+    if (state.doubleRiichi[seat]) {
+        roundYaku.push({name: "doubleRiichi", han: 2});
+    }
     // Riichi
-    if (state.riichi[seat]) {
+    else if (state.riichi[seat]) {
         roundYaku.push({name: "riichi", han: 1})
     }
     // Chankan
@@ -509,6 +517,7 @@ export function winOf(state: RoundState, seat: number): Win {
     if (state.rinshan && state.turn === seat) {
         roundYaku.push({name: "rinshan", han: 1});
     }
+
 
     if (state.turn === seat) {
         // Is a tsumo
