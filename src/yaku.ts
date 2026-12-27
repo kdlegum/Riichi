@@ -15,6 +15,7 @@ export type Win = {
     roundWind: Tile;
     winningTile: Tile;
     tsumo: boolean;
+    roundYaku?: Yaku[];
 };
 
 export type Yaku = {
@@ -65,7 +66,8 @@ export type YakuName = "tanyao"
                      | "daishichisei"
                      | "daisharin"
                      | "daichikurin"
-                     | "daisuurin";
+                     | "daisuurin"
+                     | "riichi";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
@@ -309,7 +311,7 @@ export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Readin
         if (yakuman.length > 0) {
             readings.push({ split: handSplit, yaku: yakuman, yakuman: true });
         } else {
-            readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit)], rules, open), yakuman: false });
+            readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit), ...(win.roundYaku ?? [])], rules, open), yakuman: false });
         }
     }
     if (isSevenPairs(win.hand)) {
@@ -318,7 +320,7 @@ export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Readin
             readings.push({ split: null, yaku: yakuman, yakuman: true });
         }
         else {
-            readings.push({ split: null, yaku: applyRules([{ name: "chiitoitsu", han: 2 }, ...tileYaku(win)], rules, open), yakuman: false });
+            readings.push({ split: null, yaku: applyRules([{ name: "chiitoitsu", han: 2 }, ...tileYaku(win), ...(win.roundYaku ?? [])], rules, open), yakuman: false });
         }
     }
     if (isThirteenOrphans(win.hand)) {

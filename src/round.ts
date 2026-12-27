@@ -6,6 +6,8 @@ import { indexToTile, isThirteenOrphans, isWinningHand, tileToIndex, waits } fro
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
+import { Win, Yaku } from "./yaku.js";
+import { STANDARD_RULES, YakuRules } from "./rules.js";
 
 
 export type RoundState = {
@@ -23,6 +25,8 @@ export type RoundState = {
     riichi: boolean[];
     doraCount: number; // how many dora indicators are face up
     chankanTile: Tile | null; // the tile of a kan that can be robbed right now
+    rules: YakuRules;
+    roundWind: "E" | "S";
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -61,7 +65,7 @@ function canKan(state: RoundState): boolean {
     return state.liveWall.length > 0 && kanCount(state) < 4;
 }
 
-export function startRound(seed: number): RoundState {
+export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): RoundState {
     const wall = buildWall(seed);
     const { hands, liveWall, deadWall } = deal(wall);
     return {
@@ -78,7 +82,9 @@ export function startRound(seed: number): RoundState {
         passedRon: [false, false, false, false],
         riichi: [false, false, false, false],
         doraCount: 1,
-        chankanTile: null
+        chankanTile: null,
+        rules: rules,
+        roundWind: "E"
     };
 }
 
@@ -464,4 +470,33 @@ export function isFuriten(state: RoundState, seat: number): boolean {
     }
     const thrown = allDiscardTiles(state, seat);
     return waits(state.hands[seat]!, state.melds[seat]!.length).some((wait) => thrown.includes(wait));
+}
+
+export function winOf(state: RoundState, seat: number): Win {
+
+    const roundYaku: Yaku[] = [];
+
+    if (state.riichi[seat]) {
+        roundYaku.push({name: "riichi", han: 1})
+    }
+
+    if (state.turn === seat) {
+        // Is a tsumo
+        return { hand: [...state.hands[seat]!], 
+            tsumo: true, 
+            melds: state.melds[seat]!, 
+            roundWind: state.roundWind, 
+            seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
+            winningTile: state.hands[seat]!.at(-1)!,
+         };
+    }
+    else {
+        // Is a ron
+        return { hand: [...state.hands[seat]!, tileOnOffer(state)], 
+            tsumo: false, 
+            melds: state.melds[seat]!, 
+            roundWind: state.roundWind, 
+            seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
+            winningTile: tileOnOffer(state) };
+    }
 }
