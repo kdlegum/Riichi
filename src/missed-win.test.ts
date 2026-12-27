@@ -17,6 +17,7 @@ import { describe, expect, it } from "vitest";
 import type { Meld } from "./calls.js";
 import { parseHand } from "./hand.js";
 import { applyAction, isFuriten, startRound, type Action, type RoundState } from "./round.js";
+import { STANDARD_RULES, type YakuRules } from "./rules.js";
 import type { Tile } from "./tiles.js";
 
 const SEED = 2026;
@@ -119,10 +120,13 @@ describe("when somebody else can win on that tile", () => {
 });
 
 describe("the tile of a kan", () => {
-  it("counts for an added kan", () => {
+  // Robbing a kan is a yaku itself (chankan), so this can only happen if it's switched off.
+  const rules: YakuRules = { ...STANDARD_RULES, chankan: { on: false, closed: 1, open: 1 } };
+
+  it("counts for an added kan, if chankan is switched off", () => {
     const hands = ["456p 789s EE 9m 1m C", QUIET, WEST, QUIET].map(parseHand);
     const melds = [[pon("1m", 3)], [], [pon("6s", 1)], []];
-    const state = play({ ...eastThrows("C"), hands, melds, turn: 0, phase: "discard" }, { type: "addedKan", tile: "1m" });
+    const state = play({ ...eastThrows("C"), hands, melds, rules, turn: 0, phase: "discard" }, { type: "addedKan", tile: "1m" });
     expect(state.phase).toBe("drawAfterKan");
     expect(state.passedRon).toEqual([false, false, true, false]);
   });

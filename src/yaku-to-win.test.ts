@@ -208,8 +208,10 @@ describe("part 3: ron needs a yaku", () => {
   });
 
   it("goes for robbing a kan too", () => {
+    // With the yaku for robbing a kan (chankan) switched off, you need another one.
+    const rules: YakuRules = { ...STANDARD_RULES, chankan: { on: false, closed: 1, open: 1 } };
     const start = (west: string) =>
-      eastHolding("123m 456p 789s 4m C", [QUIET, west, QUIET], { melds: [[pon("4m", 3)], [], [], []] });
+      eastHolding("123m 456p 789s 4m C", [QUIET, west, QUIET], { rules, melds: [[pon("4m", 3)], [], [], []] });
     const kan: Action = { type: "addedKan", tile: "4m" };
     expect(applyAction(start("23m 456p 789s PPP 55s"), kan).phase).toBe("ron");
     expect(applyAction(start(NO_YAKU), kan).phase).toBe("drawAfterKan");
