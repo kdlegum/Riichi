@@ -5,7 +5,7 @@
 // 13 han, and a double one as 26. (Mahjong Soul's rules have four double ones.)
 //
 //   From the tiles:
-//     tsuuiisou      13    only honours (seven pairs of honours counts too)
+//     tsuuiisou      13    only honours (seven pairs of them is daishichisei instead)
 //     chinroutou     13    only terminals
 //     ryuuiisou      13    only green tiles: 2s 3s 4s 6s 8s and F. You don't need F.
 //
@@ -18,12 +18,12 @@
 //   Closed hands only:
 //     suuankou       13    four concealed triplets (closed kans count, and a triplet
 //                          finished by a ron doesn't, just like in sanankou)
-//                    26    if you were waiting on the pair
+//     suuankouTanki  26    the same, if you were waiting on the pair
 //     kokushi        13    thirteen orphans
-//                    26    if you already had all thirteen, so any of them won
+//     kokushi13      26    the same, if you already had all thirteen, so any of them won
 //     chuuren        13    1112345678999 in one suit, plus one more tile of that suit.
 //                          No melds at all, not even a closed kan.
-//                    26    if you already had exactly 1112345678999, so any tile of
+//     junseiChuuren  26    the same, if you already had exactly 1112345678999, so any tile of
 //                          the suit won
 //
 // In src/yakuman.ts:
@@ -73,7 +73,7 @@ const readings = (how: "ron" | "tsumo", handText: string, ...melds: Meld[]) =>
 describe("yakuman from the tiles", () => {
   it("tsuuiisou: only honours", () => {
     expect(yakuman("ron", "EEE CC", pon("S"), pon("P"), pon("N"))).toEqual({ tsuuiisou: 13 });
-    expect(yakuman("ron", "EE SS WW NN PP FF CC")).toEqual({ tsuuiisou: 13 });
+    expect(yakuman("ron", "EE SS WW NN PP FF CC")).toEqual({ daishichisei: 26 }); // see custom-yaku.test.ts
     expect(yakuman("ron", "EEE CC", pon("S"), pon("P"), pon("1m"))).toEqual({});
   });
 
@@ -127,12 +127,12 @@ describe("suuankou", () => {
   });
 
   it("is 26 if you were waiting on the pair, by ron or tsumo", () => {
-    expect(yakuman("ron", "222p 555s 999m 777m EE")).toEqual({ suuankou: 26 });
-    expect(yakuman("tsumo", "222p 555s 999m 777m EE")).toEqual({ suuankou: 26 });
+    expect(yakuman("ron", "222p 555s 999m 777m EE")).toEqual({ suuankouTanki: 26 });
+    expect(yakuman("tsumo", "222p 555s 999m 777m EE")).toEqual({ suuankouTanki: 26 });
   });
 
   it("knows a wait on a pair of fives when it wins on the red one", () => {
-    expect(yakuman("ron", "222p 555s 999m 777m 50p")).toEqual({ suuankou: 26 });
+    expect(yakuman("ron", "222p 555s 999m 777m 50p")).toEqual({ suuankouTanki: 26 });
   });
 
   it("counts closed kans, but not pons", () => {
@@ -147,8 +147,8 @@ describe("kokushi", () => {
   });
 
   it("is 26 if you already had all thirteen", () => {
-    expect(yakuman("ron", "19m 19p 19s ESWNPFC C")).toEqual({ kokushi: 26 });
-    expect(yakuman("tsumo", "19m 19p 19s ESWNPFC 1m")).toEqual({ kokushi: 26 });
+    expect(yakuman("ron", "19m 19p 19s ESWNPFC C")).toEqual({ kokushi13: 26 });
+    expect(yakuman("tsumo", "19m 19p 19s ESWNPFC 1m")).toEqual({ kokushi13: 26 });
   });
 });
 
@@ -158,9 +158,9 @@ describe("chuuren", () => {
   });
 
   it("is 26 if you already had exactly 1112345678999", () => {
-    expect(yakuman("ron", "1112345678999p 5p")).toEqual({ chuuren: 26 });
-    expect(yakuman("ron", "1112345678999p 1p")).toEqual({ chuuren: 26 });
-    expect(yakuman("ron", "1112346789995p 0p")).toEqual({ chuuren: 26 });
+    expect(yakuman("ron", "1112345678999p 5p")).toEqual({ junseiChuuren: 26 });
+    expect(yakuman("ron", "1112345678999p 1p")).toEqual({ junseiChuuren: 26 });
+    expect(yakuman("ron", "1112346789995p 0p")).toEqual({ junseiChuuren: 26 });
   });
 
   it("isn't there for any other hand in one suit", () => {
@@ -176,12 +176,12 @@ describe("chuuren", () => {
 describe("winReadings with yakuman", () => {
   it("leaves out all the normal yaku", () => {
     // Without the yakuman this would be toitoi, honitsu, haku, hatsu, chun and more.
-    expect(readings("tsumo", "PPP FFF CCC 111m 99m")).toEqual([{ daisangen: 13, suuankou: 26 }]);
+    expect(readings("tsumo", "PPP FFF CCC 111m 99m")).toEqual([{ daisangen: 13, suuankouTanki: 26 }]);
   });
 
   it("gives a reading for thirteen orphans, with no split", () => {
     const all = winReadings(makeWin("ron", "19m 19p 19s ESWNPFC C", []));
-    expect(all).toEqual([{ split: null, yaku: [{ name: "kokushi", han: 26 }] }]);
+    expect(all).toEqual([{ split: null, yaku: [{ name: "kokushi13", han: 26 }] }]);
   });
 
   it("finds tsuuiisou in seven pairs", () => {
@@ -192,7 +192,7 @@ describe("winReadings with yakuman", () => {
     // Three triplets and the pair wait make suuankou, but 123m three times doesn't.
     const all = readings("ron", "111222333m EEE 55p");
     expect(all).toHaveLength(2);
-    expect(all).toContainEqual({ suuankou: 26 });
+    expect(all).toContainEqual({ suuankouTanki: 26 });
     expect(all).toContainEqual({ iipeikou: 1 });
   });
 
