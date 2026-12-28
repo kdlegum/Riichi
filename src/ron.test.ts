@@ -17,10 +17,10 @@
 // How the phases move now:
 //
 //   "discard"  --discard-->    "ron"    if the tile completes somebody's hand
-//                              if not: "call", "draw" or "over", as before
+//                              if not: "call", "draw" or "declare", as before
 //   "ron"      --ron/pass-->   "ron"    if someone else still has to answer
 //                              "over"   if not, and at least one said ron
-//                              if everyone passed: "call", "draw" or "over",
+//                              if everyone passed: "call", "draw" or "declare",
 //                              just as if the ron phase had never happened
 //
 // Two or three players can win on the same tile. That's why the round waits for
@@ -211,8 +211,8 @@ describe("ron: passing", () => {
 
   it("on the last discard, ends the round in a draw", () => {
     const after = play(eastThrows("4m", CAN_PON, WAITS_14M, QUIET, { liveWall: [] }), PASS);
-    expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "exhaustiveDraw" });
+    expect(after.phase).toBe("declare"); // see noten.test.ts
+    expect(after.result).toBeNull();
   });
 });
 

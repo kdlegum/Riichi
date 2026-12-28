@@ -12,10 +12,11 @@
 //     callers:  number[]   seats still deciding whether to call, first
 //                          in line first. Empty outside the "call" phase.
 //     phase:    "draw" | "discard" | "call" | "discardAfterCall"
-//               | "drawAfterKan" | "over"
+//               | "drawAfterKan" | "declare" | "over"
 //     result:   null while playing, then one of
 //                 { type: "tsumo", winner: number }
-//                 { type: "exhaustiveDraw" }      the wall ran out
+//                 { type: "exhaustiveDraw", tenpai, nagashi }   the wall ran out
+//                 { type: "abortiveDraw", reason }   see abortive-draws.test.ts
 //   }
 //
 // An ACTION is one move, also just data:
@@ -39,7 +40,7 @@
 //   "discard"          --tsumo-->     "over"
 //   "discard"          --discard-->   "call"              if somebody can call
 //                                     "draw"              if not: next player
-//                                     "over"              if the wall is empty
+//                                     "declare"           if the wall is empty
 //   "call"             --pon/chi-->   "discardAfterCall"  turn jumps to the caller
 //                      --pass-->      "call"              if someone else can still call
 //                                     "draw"              if not: next player
@@ -208,11 +209,11 @@ describe("applyAction: discard", () => {
     expect(after.discards).toEqual([[], [], [], ["N"]]);
   });
 
-  it("ends the round when the wall is empty", () => {
+  it("asks who is tenpai when the wall is empty", () => {
     const state = eastHolding(NOT_WINNING, { liveWall: [] });
     const after = applyAction(state, { type: "discard", tile: "N" });
-    expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "exhaustiveDraw" });
+    expect(after.phase).toBe("declare"); // see noten.test.ts
+    expect(after.result).toBeNull();
     expect(after.discards[0]).toEqual(["N"]);
   });
 });
@@ -309,9 +310,7 @@ describe("after a discard: who gets asked", () => {
 
   it("does not offer the very last discard", () => {
     const state = eastThrows("4m", CAN_CHI, QUIET, CAN_PON, { liveWall: [] });
-    expect(state.phase).toBe("over");
-    expect(state.result).toEqual({ type: "exhaustiveDraw" });
-    expect(state.callers).toEqual([]);
+    expect(state.phase).toBe("declare");
   });
 
   it("does not offer a chi that would leave you with nothing you may discard", () => {
@@ -428,7 +427,7 @@ describe("actingSeat", () => {
 });
 
 describe("applyAction: illegal moves throw an error", () => {
-  const over = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw" } });
+  const over = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashi: [] } });
   const cases: [string, RoundState, Action][] = [
     ["discarding before drawing", startRound(SEED), { type: "discard", tile: startRound(SEED).hands[0]![0]! }],
     ["drawing twice", eastHolding(NOT_WINNING), { type: "draw" }],
@@ -553,7 +552,7 @@ describe("legalActions", () => {
   });
 
   it("is empty once the round is over", () => {
-    const state = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw" } });
+    const state = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashi: [] } });
     expect(legalActions(state)).toEqual([]);
   });
 });
@@ -699,7 +698,8 @@ describe("added kan", () => {
 
 describe("when you can't kan", () => {
   const types = (state: RoundState) => legalActions(state).map((action) => action.type);
-  const fourKans = [[], [kanOf("1m"), kanOf("9m")], [kanOf("N")], [kanOf("P")]];
+  // All by North, because the round would end if two players shared them.
+  const fourKans = [[], [], [], [kanOf("1m"), kanOf("9m"), kanOf("N"), kanOf("P")]];
 
   it("not on the very last tile, because nothing is left to refill the dead wall", () => {
     expect(types(eastHolding("123m 456p 789s EEEE C", { liveWall: [] }))).not.toContain("closedKan");

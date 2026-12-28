@@ -26,9 +26,9 @@ import { buildWall } from "./wall.js";
 
 const SEED = 2026;
 
-/** Draws and discards. Never wins, calls or kans. */
+/** Draws and discards. Never wins, calls or kans, and always says noten. */
 const neverWinsBot: Bot = (actions) =>
-  actions.find((action) => action.type === "pass" || action.type === "draw" || action.type === "discard")!;
+  actions.find((action) => action.type === "pass" || action.type === "draw" || action.type === "discard" || action.type === "noten")!;
 
 describe("randomBot", () => {
   const actions: Action[] = [
@@ -56,10 +56,10 @@ describe("playRound", () => {
   it("plays until the wall runs out if nobody wins", () => {
     const { state, log } = playRound(SEED, neverWinsBot);
     expect(state.phase).toBe("over");
-    expect(state.result).toEqual({ type: "exhaustiveDraw" });
+    expect(state.result).toMatchObject({ type: "exhaustiveDraw", tenpai: [false, false, false, false] });
     expect(state.liveWall).toEqual([]);
-    // 70 tiles to draw, and each one is followed by a discard. (Passes are extra.)
-    expect(log.filter((action) => action.type !== "pass")).toHaveLength(140);
+    // 70 tiles to draw, and each one is followed by a discard. (Passes and notens are extra.)
+    expect(log.filter((action) => action.type !== "pass" && action.type !== "noten")).toHaveLength(140);
     // 70 turns over 4 seats: East and South get one more than the others.
     expect(state.discards.map((pond) => pond.length)).toEqual([18, 18, 17, 17]);
   });

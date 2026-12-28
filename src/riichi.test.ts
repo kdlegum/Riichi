@@ -9,7 +9,8 @@
 //   - the tile you throw leaves you tenpai
 //   - you have at least one more draw coming: 4 or more tiles in the live wall
 // Nothing else matters. You may riichi when furiten (you just can't ron), and
-// even when every tile you're waiting for is already gone.
+// even when others have thrown every tile you're waiting for. But if you hold all
+// four of your only wait yourself, you're not tenpai: see tenpai.test.ts.
 // (You also need 1000 points. There are no points until step 8.)
 //
 // Once you're in riichi:
@@ -110,12 +111,6 @@ describe("riichi options", () => {
 
   it("still works after a closed kan", () => {
     expect(options("123m 456p 789s 5s N", [KAN_W])).toEqual(["5s", "N"]);
-  });
-
-  it("counts a wait even when you hold all four copies yourself", () => {
-    // Throwing the N leaves 1111m 234p 567s 789s, waiting for a fifth 1m.
-    // You can never win, but you're still allowed to riichi.
-    expect(options("1111m 234p 567s 789s N")).toEqual(["1m", "N"]);
   });
 });
 
