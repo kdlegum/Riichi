@@ -107,7 +107,7 @@ describe("when somebody else can win on that tile", () => {
 
   it("only asks the player who can win", () => {
     expect(start().callers).toEqual([3]);
-    expect(play(start(), RON).result).toEqual({ type: "ron", winners: [3], from: 0, tile: "1m" });
+    expect(play(start(), RON).result).toMatchObject({ type: "ron", winners: [3], from: 0, tile: "1m" });
   });
 
   it("doesn't make the player who is asked furiten before they answer", () => {

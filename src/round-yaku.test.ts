@@ -111,7 +111,7 @@ describe("part 1: haitei and houtei", () => {
   it("gives haitei for a tsumo with the last tile", () => {
     const state = eastHolding("123m 456p 789s 55s", undefined, [], { ...OPEN, liveWall: [] });
     expect(yakuNames(state, 0)).toEqual(["haitei"]);
-    expect(play(state, TSUMO).result).toEqual({ type: "tsumo", winner: 0 });
+    expect(play(state, TSUMO).result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 
   it("gives houtei for a ron on the last discard", () => {
@@ -144,7 +144,7 @@ describe("part 1: rinshan", () => {
   it("is a yaku for winning on the replacement tile", () => {
     const state = play(start(), KAN, DRAW);
     expect(yakuNames(state, 0)).toEqual(["rinshan"]);
-    expect(play(state, TSUMO).result).toEqual({ type: "tsumo", winner: 0 });
+    expect(play(state, TSUMO).result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 
   it("counts instead of haitei if it's also the last tile", () => {

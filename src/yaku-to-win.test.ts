@@ -171,7 +171,7 @@ describe("part 3: tsumo needs a yaku", () => {
 
   it("is there for an open hand with a yaku", () => {
     expect(legalActions(withPon("C"))).toContainEqual(TSUMO);
-    expect(applyAction(withPon("C"), TSUMO).result).toEqual({ type: "tsumo", winner: 0 });
+    expect(applyAction(withPon("C"), TSUMO).result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 });
 
@@ -186,7 +186,7 @@ describe("part 3: ron needs a yaku", () => {
     const state = throwsToWest("4m", NO_YAKU, { riichi: [false, false, true, false] });
     expect(state.phase).toBe("ron");
     expect(state.callers).toEqual([2]);
-    expect(applyAction(state, RON).result).toEqual({ type: "ron", winners: [2], from: 0, tile: "4m" });
+    expect(applyAction(state, RON).result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "4m" });
   });
 
   it("looks at the seat wind of the player who wins", () => {

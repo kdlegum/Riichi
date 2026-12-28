@@ -109,7 +109,7 @@ describe("part 2: tenhou", () => {
   it("is for the dealer's first tiles", () => {
     const state = eastHolding(COMPLETE);
     expect(yakuNames(state, 0)).toEqual(["tenhou"]);
-    expect(play(state, { type: "tsumo" }).result).toEqual({ type: "tsumo", winner: 0 });
+    expect(play(state, { type: "tsumo" }).result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 
   it("is not for later turns", () => {

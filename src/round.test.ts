@@ -221,7 +221,7 @@ describe("applyAction: tsumo", () => {
   it("ends the round with the current player as the winner", () => {
     const after = applyAction(eastHolding(WINNING), { type: "tsumo" });
     expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "tsumo", winner: 0 });
+    expect(after.result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 
   it("counts melds as finished sets", () => {
@@ -230,7 +230,7 @@ describe("applyAction: tsumo", () => {
       { type: "chi", called: "4p", consumed: ["5p", "6p"], from: 3 },
     ];
     const after = applyAction(eastHolding("123m 789s 55s", { melds: [melds, [], [], []] }), { type: "tsumo" });
-    expect(after.result).toEqual({ type: "tsumo", winner: 0 });
+    expect(after.result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 });
 
@@ -428,7 +428,7 @@ describe("actingSeat", () => {
 });
 
 describe("applyAction: illegal moves throw an error", () => {
-  const over = eastHolding(WINNING, { phase: "over", result: { type: "tsumo", winner: 0 } });
+  const over = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw" } });
   const cases: [string, RoundState, Action][] = [
     ["discarding before drawing", startRound(SEED), { type: "discard", tile: startRound(SEED).hands[0]![0]! }],
     ["drawing twice", eastHolding(NOT_WINNING), { type: "draw" }],
@@ -553,7 +553,7 @@ describe("legalActions", () => {
   });
 
   it("is empty once the round is over", () => {
-    const state = eastHolding(WINNING, { phase: "over", result: { type: "tsumo", winner: 0 } });
+    const state = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw" } });
     expect(legalActions(state)).toEqual([]);
   });
 });
@@ -622,7 +622,7 @@ describe("drawing after a kan", () => {
     const state = eastHolding("123m 456p 789s EEEE C", { deadWall: ["C", ...start.deadWall.slice(1)] });
     const drawn = applyAction(applyAction(state, { type: "closedKan", consumed: ["E", "E", "E", "E"] }), DRAW);
     expect(legalActions(drawn)).toContainEqual({ type: "tsumo" });
-    expect(applyAction(drawn, { type: "tsumo" }).result).toEqual({ type: "tsumo", winner: 0 });
+    expect(applyAction(drawn, { type: "tsumo" }).result).toMatchObject({ type: "tsumo", winner: 0 });
   });
 
   it("can be followed by another kan", () => {

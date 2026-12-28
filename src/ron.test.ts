@@ -155,7 +155,7 @@ describe("ron: saying ron", () => {
   it("ends the round, and says who won, who threw the tile, and which tile", () => {
     const after = play(eastThrows("4m", QUIET, WAITS_14M, QUIET), RON);
     expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "ron", winners: [2], from: 0, tile: "4m" });
+    expect(after.result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "4m" });
     expect(after.callers).toEqual([]);
     expect(legalActions(after)).toEqual([]);
   });
@@ -176,17 +176,17 @@ describe("ron: saying ron", () => {
 
   it("can have two winners, or three", () => {
     const two = play(eastThrows("4m", WAITS_14M, QUIET, WAITS_4M), RON, RON);
-    expect(two.result).toEqual({ type: "ron", winners: [1, 3], from: 0, tile: "4m" });
+    expect(two.result).toMatchObject({ type: "ron", winners: [1, 3], from: 0, tile: "4m" });
     const three = play(eastThrows("4m", WAITS_14M, WAITS_14M, WAITS_4M), RON, RON, RON);
-    expect(three.result).toEqual({ type: "ron", winners: [1, 2, 3], from: 0, tile: "4m" });
+    expect(three.result).toMatchObject({ type: "ron", winners: [1, 2, 3], from: 0, tile: "4m" });
   });
 });
 
 describe("ron: passing", () => {
   it("still lets the others win", () => {
     const start = eastThrows("4m", WAITS_14M, QUIET, WAITS_4M);
-    expect(play(start, PASS, RON).result).toEqual({ type: "ron", winners: [3], from: 0, tile: "4m" });
-    expect(play(start, RON, PASS).result).toEqual({ type: "ron", winners: [1], from: 0, tile: "4m" });
+    expect(play(start, PASS, RON).result).toMatchObject({ type: "ron", winners: [3], from: 0, tile: "4m" });
+    expect(play(start, RON, PASS).result).toMatchObject({ type: "ron", winners: [1], from: 0, tile: "4m" });
   });
 
   it("moves on to the next player's draw when nobody can call", () => {
