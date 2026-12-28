@@ -114,8 +114,15 @@ function closedKansNow(state: RoundState): Tile[][] {
 
 // tiles the current player may not throw (only matters right after a call)
 function forbiddenNow(state: RoundState): Tile[] {
-    if (state.phase !== "discardAfterCall") return [];
-    return forbiddenDiscards(state.melds[state.turn]!.at(-1)!);
+    const forbiddendiscards: Tile[] = [];
+    if (state.phase !== "discardAfterCall" || state.openRiichi.every((v) => !v)) return [];
+    if (state.phase === "discardAfterCall") {
+        forbiddendiscards.push(...forbiddenDiscards(state.melds[state.turn]!.at(-1)!));
+    }
+    if (state.openRiichi.some((v) => v)) {
+        forbiddendiscards.push(...openRiichiTiles(state))
+    }
+    return forbiddendiscards;
 }
 
 // The tile that was just thrown.
@@ -404,10 +411,10 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
-        const afterRiichi = {...applyAction({...state, riichiDiscard: true}, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+        let afterRiichi = {...applyAction({...state, riichiDiscard: true}, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
         // Check for double riichi
         if (state.melds.flat().length === 0 && state.discards[state.turn]!.length === 0) {
-            return { ...afterRiichi, doubleRiichi: state.doubleRiichi.with(state.turn, true) };
+            afterRiichi = { ...afterRiichi, doubleRiichi: state.doubleRiichi.with(state.turn, true) };
         }
         // Check for open riichi
         if (action.type === "openRiichi") {
@@ -418,6 +425,21 @@ export function applyAction(state: RoundState, action: Action): RoundState {
     }
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
+}
+
+function openRiichiTiles(state: RoundState): Tile[] {
+    if (isRiichi(state, state.turn)) {
+        return []
+    }
+    else {
+        const openRiichiWaits: Tile[] = [];
+        for (const offset of [1, 2, 3]) {
+            if (state.openRiichi[state.turn+offset] && !isFuriten(state, state.turn+offset)) {
+                openRiichiWaits.push(...waits(state.hands[state.turn+offset]!, state.melds[state.turn+offset]!.length))
+            }
+        }
+        return state.hands[state.turn]!.filter((tile) => tileToIndex(tile) in openRiichiWaits.map((tile) => tileToIndex(tile)));
+    }
 }
 
 export function legalActions(state: RoundState): Action[] {
