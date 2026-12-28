@@ -139,7 +139,7 @@ function tileOnOffer(state: RoundState): Tile {
 }
 
 function canWin(state: RoundState, seat: number): boolean {
-    return bestScore(winOf(state, seat), state.rules) !== null;
+    return bestScore(winOf(state, seat), state.rules, state.table) !== null;
 }
 
 function canRon(state: RoundState, seat: number): boolean {
@@ -205,7 +205,7 @@ function nextRonAnswer(state: RoundState): RoundState {
             ...state,
             phase: "over",
             callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules)!) },
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules, state.table)!) },
         };
     }
     if (state.chankanTile !== null) {
@@ -299,7 +299,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return {
             ...state,
             phase: "over",
-            result: { type: "tsumo", winner: state.turn, score: bestScore(winOf(state, state.turn), state.rules)! },
+            result: { type: "tsumo", winner: state.turn, score: bestScore(winOf(state, state.turn), state.rules, state.table)! },
         };
     }
 
