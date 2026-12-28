@@ -8,7 +8,7 @@ import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules } from "./rules.js";
-import { bestScore } from "./points.js";
+import { bestScore, Score } from "./points.js";
 import { countDora } from "./dora.js"
 
 
@@ -34,8 +34,8 @@ export type RoundState = {
     ippatsu: boolean[];
 }
 
-export type RoundResult = { type: "tsumo", winner: number } 
-                        | { type: "ron", winners: number[], from: number, tile: Tile } 
+export type RoundResult = { type: "tsumo", winner: number, score: Score } 
+                        | { type: "ron", winners: number[], from: number, tile: Tile, scores: Score[] } 
                         | { type: "exhaustiveDraw" };
 
 export type Action = { type: "draw" }
@@ -188,7 +188,7 @@ function nextRonAnswer(state: RoundState): RoundState {
             ...state,
             phase: "over",
             callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state) },
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules)!) },
         };
     }
     if (state.chankanTile !== null) {
@@ -280,7 +280,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return {
             ...state,
             phase: "over",
-            result: { type: "tsumo", winner: state.turn },
+            result: { type: "tsumo", winner: state.turn, score: bestScore(winOf(state, state.turn), state.rules)! },
         };
     }
 

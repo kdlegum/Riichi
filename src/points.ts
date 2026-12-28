@@ -49,17 +49,20 @@ export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES): Score | 
     const readings = winReadings(win, rules);
     let bestBase = 0;
     let bestReading: Reading | null = null;
+    let bestHan = 0;
     for (const reading of readings) {
         const fu = fuOf(win, reading);
-        const numDora = (reading.yaku.length>0 && win.dora) ? win.dora.dora + win.dora.ura + win.dora.red : 0;
+        const numDora = (reading.yaku.length>0 && win.dora && !reading.yakuman) ? win.dora.dora + win.dora.ura + win.dora.red : 0;
+        const han = reading.yaku.reduce((sum, yaku) => sum + yaku.han, 0) + numDora;
         const base = basePoints(reading.yaku.reduce((sum, yaku) => sum + yaku.han, 0) + numDora, fu, reading.yakuman);
         if (base > bestBase) {
             bestBase = base;
             bestReading = reading;
+            bestHan = han;
         }
     }
     if (bestReading) {
-        return { reading: bestReading, han: bestReading.yaku.reduce((sum, yaku) => sum + yaku.han, 0), fu: fuOf(win, bestReading), base: bestBase };
+        return { reading: bestReading, han: bestHan, fu: fuOf(win, bestReading), base: bestBase };
     }
     return null;
 }
