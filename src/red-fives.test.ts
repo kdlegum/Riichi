@@ -1,7 +1,7 @@
 // Spec for the number of red fives (redFives). Your job: make these pass.
 //
-// Each suit has its own number, from 0 to 4. There are always four fives in a suit, so 4
-// means every five in it is red.
+// One number from 0 to 4: how many red fives there are in EACH suit. So 2 means two red 5m,
+// two red 5p and two red 5s. There are always four fives in a suit, so 4 makes them all red.
 //
 //   allTiles(redFives = STANDARD_TABLE.redFives)
 //   buildWall(seed, redFives = STANDARD_TABLE.redFives)
@@ -20,30 +20,25 @@ import { buildWall } from "./wall.js";
 const count = (tiles: readonly Tile[], tile: Tile) => tiles.filter((t) => t === tile).length;
 
 describe("red fives in the tiles", () => {
-  it("can be any number from 0 to 4, in each suit", () => {
-    for (const suit of ["m", "p", "s"] as const) {
-      for (const reds of [0, 1, 2, 3, 4]) {
-        const tiles = allTiles({ m: 1, p: 1, s: 1, [suit]: reds });
-        expect(tiles).toHaveLength(136);
+  it("can be any number from 0 to 4, the same in every suit", () => {
+    for (const reds of [0, 1, 2, 3, 4]) {
+      const tiles = allTiles(reds);
+      expect(tiles).toHaveLength(136);
+      for (const suit of ["m", "p", "s"] as const) {
         expect(count(tiles, `5${suit}r`)).toBe(reds);
         expect(count(tiles, `5${suit}`)).toBe(4 - reds);
       }
     }
   });
-
-  it("can be different in every suit", () => {
-    const tiles = allTiles({ m: 0, p: 2, s: 4 });
-    expect((["5mr", "5pr", "5sr"] as const).map((tile) => count(tiles, tile))).toEqual([0, 2, 4]);
-  });
 });
 
 describe("red fives in the wall", () => {
   it("has the number you ask for", () => {
-    expect([...buildWall(1, { m: 0, p: 2, s: 1 })].sort()).toEqual(allTiles({ m: 0, p: 2, s: 1 }).sort());
+    expect([...buildWall(1, 2)].sort()).toEqual(allTiles(2).sort());
   });
 
   it("gives the same wall as before with one per suit", () => {
-    expect(buildWall(1, { m: 1, p: 1, s: 1 })).toEqual(buildWall(1));
+    expect(buildWall(1, 1)).toEqual(buildWall(1));
   });
 
   it("comes from the table rules in a round", () => {
@@ -53,7 +48,8 @@ describe("red fives in the wall", () => {
       return (["5mr", "5pr", "5sr"] as const).map((tile) => count(tiles, tile));
     };
     expect(redsIn()).toEqual([1, 1, 1]);
-    expect(redsIn({ ...STANDARD_TABLE, redFives: { m: 0, p: 2, s: 4 } })).toEqual([0, 2, 4]);
+    expect(redsIn({ ...STANDARD_TABLE, redFives: 0 })).toEqual([0, 0, 0]);
+    expect(redsIn({ ...STANDARD_TABLE, redFives: 3 })).toEqual([3, 3, 3]);
   });
 });
 

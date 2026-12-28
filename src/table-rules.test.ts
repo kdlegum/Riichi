@@ -6,7 +6,7 @@
 //   TableRules:
 //     headBump       boolean     頭ハネ: only one player can win on a tile
 //     kiriageMangan  boolean     切り上げ満貫                  (kiriage.test.ts)
-//     redFives       { m: number; p: number; s: number }   (red-fives.test.ts)
+//     redFives       number      how many in each suit         (red-fives.test.ts)
 //     quadChiitoi    boolean     四枚使いの七対子               (quad-chiitoi.test.ts)
 //
 //   STANDARD_TABLE: TableRules     Mahjong Soul's: all three switches off, one red five per suit
@@ -47,7 +47,7 @@ describe("the table rules", () => {
     expect(STANDARD_TABLE).toMatchObject({
       headBump: false,
       kiriageMangan: false,
-      redFives: { m: 1, p: 1, s: 1 },
+      redFives: 1,
       quadChiitoi: false,
     });
   });
