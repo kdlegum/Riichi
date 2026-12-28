@@ -84,6 +84,20 @@ export const FALLBACKS: Partial<Record<YakuName, YakuName>> = {
     doubleRiichi: "riichi"
 };
 
+export type TableRules = {
+    headBump: boolean,
+    kiriageMangan: boolean,
+    redFives: number,
+    quadChiitoi: boolean
+}
+
+export const STANDARD_TABLE: TableRules = {
+    headBump: false,
+    kiriageMangan: false,
+    redFives: 1,
+    quadChiitoi: false
+}
+
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
     if (!rules[name].on) {
         return 0;

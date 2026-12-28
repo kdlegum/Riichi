@@ -7,7 +7,7 @@ import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, meldT
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
-import { STANDARD_RULES, type YakuRules } from "./rules.js";
+import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
 import { countDora } from "./dora.js";
 
@@ -34,6 +34,7 @@ export type RoundState = {
     ippatsu: boolean[];
     riichiDiscard: boolean;
     openRiichi: boolean[];
+    table: TableRules;
 }
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
@@ -73,7 +74,7 @@ function canKan(state: RoundState): boolean {
     return state.liveWall.length > 0 && kanCount(state) < 4;
 }
 
-export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): RoundState {
+export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table: TableRules=STANDARD_TABLE): RoundState {
     const wall = buildWall(seed);
     const { hands, liveWall, deadWall } = deal(wall);
     return {
@@ -97,7 +98,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): Round
         rinshan: false,
         doubleRiichi: [false, false, false, false],
         ippatsu: [false, false, false, false],
-        riichiDiscard: false
+        riichiDiscard: false,
+        table: table
     };
 }
 
@@ -192,7 +194,15 @@ function afterNoRon(state: RoundState): RoundState {
 }
 
 // callers[0] has just said ron (and is in winners) or pass. Who's next?
-function nextRonAnswer(state: RoundState): RoundState {
+function nextRonAnswer(state: RoundState, rules: TableRules=STANDARD_TABLE): RoundState {
+    if (state.winners.length>0 && rules.headBump ) {
+        return {
+            ...state,
+            phase: "over",
+            callers: [],
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules)!) },
+        };
+    }
     const callers = state.callers.slice(1);
     if (callers.length > 0) {
         return { ...state, callers };
