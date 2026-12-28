@@ -203,7 +203,7 @@ function nextRonAnswer(state: RoundState): RoundState {
     return afterNoRon(state);
 }
 
-export function applyAction(state: RoundState, action: Action, rules: YakuRules=STANDARD_RULES): RoundState {
+export function applyAction(state: RoundState, action: Action): RoundState {
     if (action.type === "draw") {
         if (state.phase === "drawAfterKan") {
             const spot = kanCount(state) - 1; // the kan we just made is already counted
@@ -400,26 +400,26 @@ export function applyAction(state: RoundState, action: Action, rules: YakuRules=
     }
 
     if (action.type === "riichi" || action.type === "openRiichi") {
-        const isLegal = legalActions(state, rules).some((a) => a.type === "riichi" && a.tile === action.tile);
+        const isLegal = legalActions(state).some((a) => a.type === "riichi" && a.tile === action.tile);
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
         // Check for double riichi
         if (state.melds.flat().length === 0 && state.discards[state.turn]!.length === 0) {
-            return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true), riichiDiscard: true };
+            return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
         }
         // Check for open riichi
         if (action.type === "openRiichi") {
-            return {...applyAction(state, { type: "discard", tile: action.tile }), openRiichi: state.openRiichi.with(state.turn, true), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true), riichiDiscard: true };
+            return {...applyAction(state, { type: "discard", tile: action.tile }), openRiichi: state.openRiichi.with(state.turn, true), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
         }
         // throw first, then lock the hand: the tile you declare with can be any tile
-        return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true), riichiDiscard: true };
+        return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
     }
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
-export function legalActions(state: RoundState, rules: YakuRules=STANDARD_RULES): Action[] {
+export function legalActions(state: RoundState): Action[] {
     if (state.phase === "draw" || state.phase === "drawAfterKan") {
         return [{ type: "draw" }];
     }
@@ -457,7 +457,7 @@ export function legalActions(state: RoundState, rules: YakuRules=STANDARD_RULES)
         if (state.phase === "discard" && state.liveWall.length >= 4) {
             for (const tile of riichiOptions(hand, state.melds[state.turn]!)) {
                 actions.push({ type: "riichi", tile });
-                if (rules.openRiichi.on) {
+                if (state.rules.openRiichi.on) {
                     actions.push({ type: "openRiichi", tile });
                 }
             }
