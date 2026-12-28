@@ -221,6 +221,7 @@ describe("part 2: double riichi", () => {
 
   it("counts instead of riichi", () => {
     const state = eastHolding("123m 456p 789s NNN 55s", undefined, [], {
+      discards: [["C"], [], [], []],
       riichi: [true, false, false, false],
       doubleRiichi: [true, false, false, false],
     });
@@ -230,6 +231,7 @@ describe("part 2: double riichi", () => {
   it("falls back to riichi if the rules switch it off", () => {
     const rules: YakuRules = { ...STANDARD_RULES, doubleRiichi: { on: false, closed: 2, open: 0 } };
     const state = eastHolding("123m 456p 789s NNN 55s", undefined, [], {
+      discards: [["C"], [], [], []],
       riichi: [true, false, false, false],
       doubleRiichi: [true, false, false, false],
       rules,

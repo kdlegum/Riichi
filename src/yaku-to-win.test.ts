@@ -150,7 +150,7 @@ describe("part 2: winOf", () => {
   });
 
   it("has riichi only for a seat in riichi", () => {
-    const state = throwsToWest("4m", WAITS_4M, { riichi: [false, false, true, false] });
+    const state = throwsToWest("4m", WAITS_4M, { discards: [[], ["9m"], ["9m"], []], riichi: [false, false, true, false] });
     expect(winOf(state, 2).roundYaku).toEqual([{ name: "riichi", han: 1 }]);
     expect(winOf(state, 1).roundYaku ?? []).toEqual([]);
   });
