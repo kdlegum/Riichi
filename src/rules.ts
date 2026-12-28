@@ -65,9 +65,9 @@ export const STANDARD_RULES: YakuRules = {
     doubleRiichi: {on: true, closed: 2, open: 0},
     ippatsu: {on: true, closed: 1, open: 0},
     // Round yakuman
-    tenhou: {on: true, closed: 13, open: 13},
-    chiihou: {on: true, closed: 13, open: 13},
-    renhou: {on: true, closed: 8, open: 8}
+    tenhou: {on: true, closed: 13, open: 0},
+    chiihou: {on: true, closed: 13, open: 0},
+    renhou: {on: true, closed: 8, open: 0}
 };
 
 // What a hand gets instead if the yaku on the left is off.
