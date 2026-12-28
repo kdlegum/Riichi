@@ -115,12 +115,14 @@ function closedKansNow(state: RoundState): Tile[][] {
 // tiles the current player may not throw (only matters right after a call)
 function forbiddenNow(state: RoundState): Tile[] {
     const forbiddendiscards: Tile[] = [];
-    if (state.phase !== "discardAfterCall" || state.openRiichi.every((v) => !v)) return [];
     if (state.phase === "discardAfterCall") {
         forbiddendiscards.push(...forbiddenDiscards(state.melds[state.turn]!.at(-1)!));
     }
     if (state.openRiichi.some((v) => v)) {
         forbiddendiscards.push(...openRiichiTiles(state))
+    }
+    if (forbiddendiscards === state.hands[state.turn]!) {
+        return state.phase === "discardAfterCall" ? forbiddenDiscards(state.melds[state.turn]!.at(-1)!) : [];
     }
     return forbiddendiscards;
 }
@@ -434,11 +436,12 @@ function openRiichiTiles(state: RoundState): Tile[] {
     else {
         const openRiichiWaits: Tile[] = [];
         for (const offset of [1, 2, 3]) {
-            if (state.openRiichi[state.turn+offset] && !isFuriten(state, state.turn+offset)) {
-                openRiichiWaits.push(...waits(state.hands[state.turn+offset]!, state.melds[state.turn+offset]!.length))
+            const seat = (state.turn+offset) % 4;
+            if (state.openRiichi[seat] && !isFuriten(state, seat)) {
+                openRiichiWaits.push(...waits(state.hands[seat]!, state.melds[seat]!.length))
             }
         }
-        return state.hands[state.turn]!.filter((tile) => tileToIndex(tile) in openRiichiWaits.map((tile) => tileToIndex(tile)));
+        return state.hands[state.turn]!.filter((tile) => openRiichiWaits.map((tile) => tileToIndex(tile)).includes(tileToIndex(tile)));
     }
 }
 
@@ -457,7 +460,9 @@ export function legalActions(state: RoundState): Action[] {
                 actions.push({ type: "closedKan", consumed: option });
             }
             for (const option of addedKanOptions(hand, state.melds[state.turn]!)) {
-                actions.push({ type: "addedKan", tile: option });
+                if (!openRiichiTiles(state).includes(option)) {
+                    actions.push({ type: "addedKan", tile: option });
+                }
             }
         }
 
@@ -479,9 +484,11 @@ export function legalActions(state: RoundState): Action[] {
         // 4 tiles left means you get at least one more draw
         if (state.phase === "discard" && state.liveWall.length >= 4) {
             for (const tile of riichiOptions(hand, state.melds[state.turn]!)) {
-                actions.push({ type: "riichi", tile });
-                if (state.rules.openRiichi.on) {
-                    actions.push({ type: "openRiichi", tile });
+                if (!forbiddenNow(state).includes(tile)) {
+                    actions.push({ type: "riichi", tile });
+                    if (state.rules.openRiichi.on) {
+                        actions.push({ type: "openRiichi", tile });
+                    }
                 }
             }
         }
