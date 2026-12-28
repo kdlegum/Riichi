@@ -194,8 +194,8 @@ function afterNoRon(state: RoundState): RoundState {
 }
 
 // callers[0] has just said ron (and is in winners) or pass. Who's next?
-function nextRonAnswer(state: RoundState, rules: TableRules=STANDARD_TABLE): RoundState {
-    if (state.winners.length>0 && rules.headBump ) {
+function nextRonAnswer(state: RoundState): RoundState {
+    if (state.winners.length>0 && state.table.headBump ) {
         return {
             ...state,
             phase: "over",
