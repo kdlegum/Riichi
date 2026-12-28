@@ -2,7 +2,7 @@
 //
 //   tenhou    yakuman   the dealer wins with the 14 tiles they start with
 //   chiihou   yakuman   anybody else wins with the very first tile they draw
-//   renhou    6 han     you ron before you've had your first turn (人和)
+//   renhou    8 han     you ron before you've had your first turn (人和)
 //
 // All three are for closed hands only, and they're over for everybody as soon as anyone
 // makes a call or a kan (your own closed kan counts too). It's the same "first turn" as for
@@ -18,8 +18,8 @@
 //   They're added to the other yakuman of every reading, so they stack: tenhou with
 //   daisangen is two yakuman. Like any yakuman, they replace the normal yaku.
 //
-//   In STANDARD_RULES, tenhou and chiihou are on, with 13 han. renhou is one of the extra
-//   yaku, so it's switched off, with 6 han.
+//   In STANDARD_RULES, tenhou and chiihou are on, with 13 han. renhou isn't in Mahjong
+//   Soul's normal rules, but we play with it: it's on, with 8 han.
 //
 // Part 2: winOf (src/round.ts)
 //
@@ -40,7 +40,7 @@ const discard = (tile: Tile): Action => ({ type: "discard", tile });
 const pon = (tile: Tile, from: number): Meld => ({ type: "pon", called: tile, consumed: [tile, tile], from });
 
 const QUIET = "2299p 2299s SWNPF"; // does nothing with the tiles thrown here
-const WITH_RENHOU: YakuRules = { ...STANDARD_RULES, renhou: { on: true, closed: 6, open: 0 } };
+const NO_RENHOU: YakuRules = { ...STANDARD_RULES, renhou: { on: false, closed: 8, open: 0 } };
 
 /** Plays these actions one after the other. */
 function play(state: RoundState, ...actions: Action[]): RoundState {
@@ -74,7 +74,7 @@ describe("part 1: yakuman from the round", () => {
   it("is in the rules", () => {
     expect(STANDARD_RULES.tenhou).toEqual({ on: true, closed: 13, open: 0 });
     expect(STANDARD_RULES.chiihou).toEqual({ on: true, closed: 13, open: 0 });
-    expect(STANDARD_RULES.renhou).toEqual({ on: false, closed: 6, open: 0 });
+    expect(STANDARD_RULES.renhou).toEqual({ on: true, closed: 8, open: 0 });
   });
 
   it("replaces the normal yaku", () => {
@@ -143,7 +143,7 @@ describe("part 2: chiihou", () => {
   });
 
   it("is not for a ron", () => {
-    const state = play(eastHolding("123m 456p 789s EEE 5s 9m", ["123m 456p 789s PPP 5s", QUIET, QUIET]), discard("5s"));
+    const state = play(eastHolding("123m 456p 789s EEE 5s 9m", ["123m 456p 789s PPP 5s", QUIET, QUIET], [], { discards: [[], ["9m"], [], []] }), discard("5s"));
     expect(state.phase).toBe("ron");
     expect(yakuNames(state, 1)).toEqual(["haku"]);
   });
@@ -152,13 +152,13 @@ describe("part 2: chiihou", () => {
 describe("part 2: renhou", () => {
   // West waits for 5s, without any other yaku.
   const start = (changes: Partial<RoundState> = {}) =>
-    eastHolding("123m 456p 789s EEE 5s 9m", [QUIET, "123m 456p 789s NNN 5s", QUIET], ["5s"], { rules: WITH_RENHOU, ...changes });
+    eastHolding("123m 456p 789s EEE 5s 9m", [QUIET, "123m 456p 789s NNN 5s", QUIET], ["5s"], changes);
 
   it("is for a ron before your first turn", () => {
     const state = play(start(), discard("5s"));
     expect(state.phase).toBe("ron");
     expect(yakuNames(state, 2)).toEqual(["renhou"]);
-    expect(bestScore(winOf(state, 2), state.rules)).toMatchObject({ han: 6, base: 3000 });
+    expect(bestScore(winOf(state, 2), state.rules)).toMatchObject({ han: 8, base: 4000 });
   });
 
   it("works on any player's tile", () => {
@@ -180,11 +180,11 @@ describe("part 2: renhou", () => {
     expect(play(start({ melds: [[], [], [], [pon("9p", 0)]] }), discard("5s")).phase).not.toBe("ron");
   });
 
-  it("is off in the standard rules", () => {
-    expect(play(start({ rules: STANDARD_RULES }), discard("5s")).phase).not.toBe("ron");
+  it("can be switched off", () => {
+    expect(play(start({ rules: NO_RENHOU }), discard("5s")).phase).not.toBe("ron");
   });
 
   it("is not for a tsumo", () => {
-    expect(yakuNames(eastHolding("123m 456p 789s NNN 55s", undefined, [], { rules: WITH_RENHOU }), 0)).toEqual(["tenhou"]);
+    expect(yakuNames(eastHolding("123m 456p 789s NNN 55s", undefined, []), 0)).toEqual(["tenhou"]);
   });
 });

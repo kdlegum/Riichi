@@ -115,14 +115,14 @@ describe("part 1: haitei and houtei", () => {
   });
 
   it("gives houtei for a ron on the last discard", () => {
-    const state = play(eastHolding("123m 456p 789s EEE 4m C", [QUIET, "23m 456p 789s NNN 55s", QUIET], [], { liveWall: [] }), discard("4m"));
+    const state = play(eastHolding("123m 456p 789s EEE 4m C", [QUIET, "23m 456p 789s NNN 55s", QUIET], [], { discards: [[], [], ["9m"], []], liveWall: [] }), discard("4m"));
     expect(state.phase).toBe("ron");
     expect(yakuNames(state, 2)).toEqual(["houtei"]);
   });
 
   it("gives neither while there are still tiles left", () => {
     expect(yakuNames(eastHolding("123m 456p 789s 55s", undefined, [], { ...OPEN, liveWall: ["1m"] }), 0)).toEqual([]);
-    const state = play(eastHolding("123m 456p 789s EEE 4m C", [QUIET, "23m 456p 789s PPP 55s", QUIET], [], { liveWall: ["1m"] }), discard("4m"));
+    const state = play(eastHolding("123m 456p 789s EEE 4m C", [QUIET, "23m 456p 789s PPP 55s", QUIET], [], { discards: [[], [], ["9m"], []], liveWall: ["1m"] }), discard("4m"));
     expect(yakuNames(state, 2)).toEqual(["haku"]);
   });
 });

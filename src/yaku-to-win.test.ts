@@ -54,7 +54,7 @@ function eastHolding(hand: string, others: string[] = [QUIET, QUIET, QUIET], cha
 
 /** East throws this tile, and West has this hand. */
 function throwsToWest(tile: Tile, west: string, changes: Partial<RoundState> = {}): RoundState {
-  const start = eastHolding("123m 456p 789s EEE C", [QUIET, west, QUIET], changes);
+  const start = eastHolding("123m 456p 789s EEE C", [QUIET, west, QUIET], { discards: [[], [], ["9m"], []], ...changes });
   return applyAction({ ...start, hands: start.hands.with(0, [...start.hands[0]!, tile]) }, discard(tile));
 }
 

@@ -503,6 +503,7 @@ function isFirstTurn(state: RoundState, seat: number): boolean {
 export function winOf(state: RoundState, seat: number): Win {
 
     const roundYaku: Yaku[] = [];
+    const roundYakuman: Yaku[] = [];
     // Double riichi
     if (state.doubleRiichi[seat]) {
         roundYaku.push({name: "doubleRiichi", han: 2});
@@ -533,11 +534,11 @@ export function winOf(state: RoundState, seat: number): Win {
     }
     // Tenhou
     if (isFirstTurn(state, seat) && seat === 0 && state.turn === seat) {
-        roundYaku.push({name: "tenhou", han: 13});
+        roundYakuman.push({name: "tenhou", han: 13});
     }
     // Chiihou
     if (isFirstTurn(state, seat) && seat !== 0 && state.turn === seat) {
-        roundYaku.push({name: "chiihou", han: 13});
+        roundYakuman.push({name: "chiihou", han: 13});
     }
     // Renhou
     if (isFirstTurn(state, seat) && seat !== 0 && state.turn !== seat) {
@@ -552,7 +553,8 @@ export function winOf(state: RoundState, seat: number): Win {
             roundWind: state.roundWind, 
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
             winningTile: state.hands[seat]!.at(-1)!,
-            roundYaku: roundYaku
+            roundYaku: roundYaku,
+            roundYakuman: roundYakuman
          };
     }
     else {
@@ -563,7 +565,8 @@ export function winOf(state: RoundState, seat: number): Win {
             roundWind: state.roundWind, 
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
             winningTile: tileOnOffer(state),
-            roundYaku: roundYaku
+            roundYaku: roundYaku,
+            roundYakuman: roundYakuman
          };
     }
 }
