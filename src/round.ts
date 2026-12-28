@@ -75,7 +75,7 @@ function canKan(state: RoundState): boolean {
 }
 
 export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table: TableRules=STANDARD_TABLE): RoundState {
-    const wall = buildWall(seed);
+    const wall = buildWall(seed, table.redFives);
     const { hands, liveWall, deadWall } = deal(wall);
     return {
         hands,
