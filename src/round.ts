@@ -9,7 +9,7 @@ import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
-import { countDora } from "./dora.js"
+import { countDora } from "./dora.js";
 
 
 export type RoundState = {
@@ -51,8 +51,7 @@ export type Action = { type: "draw" }
                    | { type: "addedKan", tile: Tile }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile }
-                   | { type: "openRiichi", tile: Tile }
-                   ;
+                   | { type: "openRiichi", tile: Tile };
 
 export function doraIndicators(state: RoundState): Tile[] {
     return state.deadWall.slice(4, 4 + state.doraCount);
@@ -112,7 +111,7 @@ function closedKansNow(state: RoundState): Tile[][] {
     return isRiichi(state, state.turn) ? riichiKanOptions(hand, state.melds[state.turn]!) : closedKanOptions(hand);
 }
 
-// tiles the current player may not throw (only matters right after a call)
+// tiles the current player may not throw: right after a call, or because they deal into an open riichi
 function forbiddenNow(state: RoundState): Tile[] {
     const forbiddendiscards: Tile[] = [];
     if (state.phase === "discardAfterCall") {
@@ -121,7 +120,7 @@ function forbiddenNow(state: RoundState): Tile[] {
     if (state.openRiichi.some((v) => v)) {
         forbiddendiscards.push(...openRiichiTiles(state))
     }
-    if (forbiddendiscards === state.hands[state.turn]!) {
+    if (state.hands[state.turn]!.every((tile) => forbiddendiscards.includes(tile))) {
         return state.phase === "discardAfterCall" ? forbiddenDiscards(state.melds[state.turn]!.at(-1)!) : [];
     }
     return forbiddendiscards;
