@@ -400,20 +400,21 @@ export function applyAction(state: RoundState, action: Action): RoundState {
     }
 
     if (action.type === "riichi" || action.type === "openRiichi") {
-        const isLegal = legalActions(state).some((a) => a.type === "riichi" && a.tile === action.tile);
+        const isLegal = legalActions(state).some((a) => a.type === action.type && a.tile === action.tile);
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
+        const afterRiichi = {...applyAction({...state, riichiDiscard: true}, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
         // Check for double riichi
         if (state.melds.flat().length === 0 && state.discards[state.turn]!.length === 0) {
-            return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+            return { ...afterRiichi, doubleRiichi: state.doubleRiichi.with(state.turn, true) };
         }
         // Check for open riichi
         if (action.type === "openRiichi") {
-            return {...applyAction(state, { type: "discard", tile: action.tile }), openRiichi: state.openRiichi.with(state.turn, true), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+            return { ...afterRiichi, openRiichi: state.openRiichi.with(state.turn, true) };
         }
         // throw first, then lock the hand: the tile you declare with can be any tile
-        return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+        return { ...afterRiichi };
     }
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
@@ -565,6 +566,10 @@ export function winOf(state: RoundState, seat: number): Win {
     // Tsubamegaeshi
     if (state.riichiDiscard && state.turn !== seat) {
         roundYaku.push({name: "tsubamegaeshi", han: 1});
+    }
+    // Open Riichi
+    if (state.openRiichi[seat]) {
+        roundYaku.push({name: "openRiichi", han: 1});
     }
     // Dora
     const wholeHand: Tile[] = state.turn === seat ? 
