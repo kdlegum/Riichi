@@ -65,7 +65,7 @@ export const STANDARD_RULES: YakuRules = {
     doubleRiichi: {on: true, closed: 2, open: 0},
     ippatsu: {on: true, closed: 1, open: 0},
     tsubamegaeshi: {on: false, closed: 1, open: 1},
-    openRiichi: {on: true, closed: 1, open: 0},
+    openRiichi: {on: false, closed: 1, open: 0},
     // Round yakuman
     tenhou: {on: true, closed: 13, open: 0},
     chiihou: {on: true, closed: 13, open: 0},
