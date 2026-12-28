@@ -440,7 +440,7 @@ function openRiichiTiles(state: RoundState): Tile[] {
         for (const offset of [1, 2, 3]) {
             const seat = (state.turn+offset) % 4;
             if (state.openRiichi[seat] && !isFuriten(state, seat)) {
-                openRiichiWaits.push(...waits(state.hands[seat]!, state.melds[seat]!.length))
+                openRiichiWaits.push(...waits(state.hands[seat]!, state.melds[seat]!.length, state.table.quadChiitoi))
             }
         }
         return state.hands[state.turn]!.filter((tile) => openRiichiWaits.map((tile) => tileToIndex(tile)).includes(tileToIndex(tile)));

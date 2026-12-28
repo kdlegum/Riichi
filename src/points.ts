@@ -49,7 +49,7 @@ export function tsumoPoints(base: number, dealer: boolean): tsumoPoints {
 export type Score = { reading: Reading; han: number; fu: number; base: number };
 
 export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES, tableRules: TableRules = STANDARD_TABLE): Score | null {
-    const readings = winReadings(win, rules);
+    const readings = winReadings(win, rules, tableRules);
     let bestBase = 0;
     let bestReading: Reading | null = null;
     let bestHan = 0;
