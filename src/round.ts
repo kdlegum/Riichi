@@ -195,16 +195,9 @@ function afterNoRon(state: RoundState): RoundState {
 
 // callers[0] has just said ron (and is in winners) or pass. Who's next?
 function nextRonAnswer(state: RoundState): RoundState {
-    if (state.winners.length>0 && state.table.headBump ) {
-        return {
-            ...state,
-            phase: "over",
-            callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules)!) },
-        };
-    }
     const callers = state.callers.slice(1);
-    if (callers.length > 0) {
+    const headBumped = state.table.headBump && state.winners.length > 0; // 頭ハネ: the first ron ends it
+    if (callers.length > 0 && !headBumped) {
         return { ...state, callers };
     }
     if (state.winners.length > 0) {
