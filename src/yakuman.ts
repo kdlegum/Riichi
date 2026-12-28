@@ -127,5 +127,7 @@ export function yakumanOf(win: Win, split: HandSplit | null): Yaku[] {
         }
     }
 
+    yakuman.push(...win.roundYakuman ?? []);
+
     return yakuman;
 }

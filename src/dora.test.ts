@@ -186,7 +186,7 @@ describe("kan dora", () => {
   });
 
   it("is already turned over when someone wins on that discard", () => {
-    const start = eastHolding("123m 456p 789s E C", { melds: [[PON_E], [], [], []] }, [QUIET, "123m 456p 789s SSS C", QUIET]);
+    const start = eastHolding("123m 456p 789s E C", { melds: [[PON_E], [], [], []] }, [QUIET, "123m 456p 789s PPP C", QUIET]);
     const after = play(start, ADD_E, DRAW, discard("C"));
     expect(after.phase).toBe("ron");
     expect(after.doraCount).toBe(2);
@@ -218,7 +218,7 @@ describe("kan dora", () => {
 });
 
 describe("robbing an added kan", () => {
-  const WAITS_E = "123m 456p 789s SSS E"; // wins on an E
+  const WAITS_E = "123m 456p 789s PPP E"; // wins on an E
   const ORPHANS = "19m 19p 19s SWNPFC C"; // thirteen orphans, wins on an E
   const start = (others: string[], changes: Partial<RoundState> = {}) =>
     eastHolding("123m 456p 789s E C", { melds: [[{ ...PON_E, from: 3 } as Meld], [], [], []], ...changes }, others);
@@ -241,7 +241,7 @@ describe("robbing an added kan", () => {
     const pond: Tile[] = ["9p"]; // not this one
     const state = play(start([QUIET, WAITS_E, QUIET], { discards: [pond, [], [], []] }), ADD_E, RON);
     expect(state.phase).toBe("over");
-    expect(state.result).toEqual({ type: "ron", winners: [2], from: 0, tile: "E" });
+    expect(state.result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "E" });
   });
 
   it("never turns over the dora of a robbed kan", () => {
@@ -278,8 +278,8 @@ describe("robbing an added kan", () => {
 
   it("goes back to normal for the next discard", () => {
     // After the kan, East throws a C and West wins on that instead.
-    const state = play(start([QUIET, "123m 456p 789s SSS C", QUIET]), ADD_E, DRAW, discard("C"), RON);
-    expect(state.result).toEqual({ type: "ron", winners: [2], from: 0, tile: "C" });
+    const state = play(start([QUIET, "123m 456p 789s PPP C", QUIET]), ADD_E, DRAW, discard("C"), RON);
+    expect(state.result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "C" });
     expect(state.chankanTile).toBeNull();
   });
 });
@@ -292,7 +292,7 @@ describe("robbing a closed kan", () => {
     const state = play(start([QUIET, ORPHANS, QUIET]), KAN_E);
     expect(state.phase).toBe("ron");
     expect(state.callers).toEqual([2]);
-    expect(play(state, RON).result).toEqual({ type: "ron", winners: [2], from: 0, tile: "E" });
+    expect(play(state, RON).result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "E" });
   });
 
   it("goes ahead with the kan if they pass", () => {

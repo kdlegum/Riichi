@@ -34,7 +34,7 @@
 //      somebody called it, and even if it's a different one of your waits; or
 //   2. you passed on a ron. This lasts until your own next discard.
 //
-// Not in this step: needing a yaku to win. For now any complete hand will do.
+// You also need a yaku to win: see yaku-to-win.test.ts. Most hands here have PPP for that.
 import { describe, expect, it } from "vitest";
 import type { Meld } from "./calls.js";
 import { parseHand } from "./hand.js";
@@ -57,8 +57,8 @@ function deepFreeze<T>(value: T): T {
 
 // East throws a 4m in nearly every test. These are the hands that see it:
 const QUIET = "1199m 1199p 19s SWP"; //     does nothing with a 4m
-const WAITS_14M = "23m 456p 789s SSS 55s"; // wins on 1m or 4m (and could chi)
-const WAITS_4M = "4m 456p 789s SSS 234s"; //  wins on 4m only
+const WAITS_14M = "23m 456p 789s PPP 55s"; // wins on 1m or 4m (and could chi)
+const WAITS_4M = "4m 456p 789s PPP 234s"; //  wins on 4m only
 const CAN_PON = "44m 1199p 19s SSWPF";
 
 /** East discards `tile` with these hands at South, West and North. */
@@ -125,20 +125,20 @@ describe("ron: who gets asked", () => {
   });
 
   it("counts melds as finished sets", () => {
-    const pon: Meld = { type: "pon", called: "N", consumed: ["N", "N"], from: 3 };
+    const pon: Meld = { type: "pon", called: "P", consumed: ["P", "P"], from: 3 };
     const state = eastThrows("4m", QUIET, "23m 456p 789s 55s", QUIET, { melds: [[], [], [pon], []] });
     expect(state.phase).toBe("ron");
     expect(state.callers).toEqual([2]);
   });
 
   it("treats a red five as a plain five", () => {
-    const state = eastThrows("5mr", QUIET, "34m 456p 789s SSS 55s", QUIET);
+    const state = eastThrows("5mr", QUIET, "34m 456p 789s PPP 55s", QUIET);
     expect(state.phase).toBe("ron");
   });
 
   it("works on a discard made right after a call", () => {
     // South pons East's 4m, then throws an F that West is waiting for.
-    const called = play(eastThrows("4m", CAN_PON, "F 456p 789s 111s 234s", QUIET), { type: "pon", consumed: ["4m", "4m"] });
+    const called = play(eastThrows("4m", CAN_PON, "F 456p 789s PPP 234s", QUIET), { type: "pon", consumed: ["4m", "4m"] });
     const state = applyAction(called, { type: "discard", tile: "F" });
     expect(state.phase).toBe("ron");
     expect(state.callers).toEqual([2]);
@@ -155,7 +155,7 @@ describe("ron: saying ron", () => {
   it("ends the round, and says who won, who threw the tile, and which tile", () => {
     const after = play(eastThrows("4m", QUIET, WAITS_14M, QUIET), RON);
     expect(after.phase).toBe("over");
-    expect(after.result).toEqual({ type: "ron", winners: [2], from: 0, tile: "4m" });
+    expect(after.result).toMatchObject({ type: "ron", winners: [2], from: 0, tile: "4m" });
     expect(after.callers).toEqual([]);
     expect(legalActions(after)).toEqual([]);
   });
@@ -176,17 +176,17 @@ describe("ron: saying ron", () => {
 
   it("can have two winners, or three", () => {
     const two = play(eastThrows("4m", WAITS_14M, QUIET, WAITS_4M), RON, RON);
-    expect(two.result).toEqual({ type: "ron", winners: [1, 3], from: 0, tile: "4m" });
+    expect(two.result).toMatchObject({ type: "ron", winners: [1, 3], from: 0, tile: "4m" });
     const three = play(eastThrows("4m", WAITS_14M, WAITS_14M, WAITS_4M), RON, RON, RON);
-    expect(three.result).toEqual({ type: "ron", winners: [1, 2, 3], from: 0, tile: "4m" });
+    expect(three.result).toMatchObject({ type: "ron", winners: [1, 2, 3], from: 0, tile: "4m" });
   });
 });
 
 describe("ron: passing", () => {
   it("still lets the others win", () => {
     const start = eastThrows("4m", WAITS_14M, QUIET, WAITS_4M);
-    expect(play(start, PASS, RON).result).toEqual({ type: "ron", winners: [3], from: 0, tile: "4m" });
-    expect(play(start, RON, PASS).result).toEqual({ type: "ron", winners: [1], from: 0, tile: "4m" });
+    expect(play(start, PASS, RON).result).toMatchObject({ type: "ron", winners: [3], from: 0, tile: "4m" });
+    expect(play(start, RON, PASS).result).toMatchObject({ type: "ron", winners: [1], from: 0, tile: "4m" });
   });
 
   it("moves on to the next player's draw when nobody can call", () => {
@@ -271,13 +271,13 @@ describe("furiten: tiles you threw yourself", () => {
 
   it("treats a called red five as a plain five", () => {
     const pon: Meld = { type: "pon", called: "5mr", consumed: ["5m", "5m"], from: 2 };
-    const state = eastThrows("5m", QUIET, "34m 456p 789s SSS 55s", "1199p 19s SWPF", { melds: [[], [], [], [pon]] });
+    const state = eastThrows("5m", QUIET, "34m 456p 789s PPP 55s", "1199p 19s SWPF", { melds: [[], [], [], [pon]] });
     expect(isFuriten(state, 2)).toBe(true);
   });
 
   it("does not count tiles that other people threw", () => {
     const chi: Meld = { type: "chi", called: "1m", consumed: ["2m", "3m"], from: 2 };
-    const state = eastThrows("4m", QUIET, QUIET, WAITS_14M.replace("SSS", ""), {
+    const state = eastThrows("4m", QUIET, QUIET, "23m 456p PPP 55s", {
       discards: [["1m"], ["4m"], [], []],
       melds: [[], [], [], [chi]],
     });
@@ -286,7 +286,7 @@ describe("furiten: tiles you threw yourself", () => {
   });
 
   it("treats a red five as a plain five", () => {
-    const state = eastThrows("5m", QUIET, "34m 456p 789s SSS 55s", QUIET, westPond("5mr"));
+    const state = eastThrows("5m", QUIET, "34m 456p 789s PPP 55s", QUIET, westPond("5mr"));
     expect(isFuriten(state, 2)).toBe(true);
   });
 

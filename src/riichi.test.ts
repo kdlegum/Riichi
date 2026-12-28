@@ -175,7 +175,7 @@ describe("declaring riichi", () => {
   });
 
   it("lets others win on the tile you declared with", () => {
-    const hands = [READY, QUIET, "123m 456p 789s SSS N", QUIET].map(parseHand);
+    const hands = [READY, QUIET, "123m 456p 789s PPP N", QUIET].map(parseHand);
     const after = play(eastHolding(READY, { hands }), riichi("N"));
     expect(after.phase).toBe("ron");
     expect(after.callers).toEqual([2]);

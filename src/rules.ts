@@ -56,6 +56,20 @@ export const STANDARD_RULES: YakuRules = {
     daisharin: { on: false, closed: 13, open: 0 }, // 大車輪
     daichikurin: { on: false, closed: 13, open: 0 }, // 大竹林
     daisuurin: { on: false, closed: 13, open: 0 }, // 大数隣
+    // Round yaku
+    riichi: { on: true, closed: 1, open: 0},
+    chankan: {on: true, closed: 1, open: 1},
+    haitei: {on: true, closed: 1, open: 1},
+    houtei: {on: true, closed: 1, open: 1},
+    rinshan: {on: true, closed: 1, open: 1},
+    doubleRiichi: {on: true, closed: 2, open: 0},
+    ippatsu: {on: true, closed: 1, open: 0},
+    tsubamegaeshi: {on: false, closed: 1, open: 1},
+    openRiichi: {on: false, closed: 1, open: 0},
+    // Round yakuman
+    tenhou: {on: true, closed: 13, open: 0},
+    chiihou: {on: true, closed: 13, open: 0},
+    renhou: {on: true, closed: 8, open: 0}
 };
 
 // What a hand gets instead if the yaku on the left is off.
@@ -67,6 +81,7 @@ export const FALLBACKS: Partial<Record<YakuName, YakuName>> = {
     kokushi13: "kokushi",
     junseiChuuren: "chuuren",
     daishichisei: "tsuuiisou",
+    doubleRiichi: "riichi"
 };
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
