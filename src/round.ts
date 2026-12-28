@@ -495,6 +495,11 @@ export function isFuriten(state: RoundState, seat: number): boolean {
     return waits(state.hands[seat]!, state.melds[seat]!.length).some((wait) => thrown.includes(wait));
 }
 
+// Return true if there are no discards in their river, and no melds in the whole table.
+function isFirstTurn(state: RoundState, seat: number): boolean {
+    return state.discards[seat]!.length === 0 && state.melds.flat().length === 0;
+}
+
 export function winOf(state: RoundState, seat: number): Win {
 
     const roundYaku: Yaku[] = [];
@@ -526,7 +531,18 @@ export function winOf(state: RoundState, seat: number): Win {
     if (state.ippatsu[seat]!) {
         roundYaku.push({name: "ippatsu", han: 1});
     }
-
+    // Tenhou
+    if (isFirstTurn(state, seat) && seat === 0 && state.turn === seat) {
+        roundYaku.push({name: "tenhou", han: 13});
+    }
+    // Chiihou
+    if (isFirstTurn(state, seat) && seat !== 0 && state.turn === seat) {
+        roundYaku.push({name: "chiihou", han: 13});
+    }
+    // Renhou
+    if (isFirstTurn(state, seat) && seat !== 0 && state.turn !== seat) {
+        roundYaku.push({name: "renhou", han: 8});
+    }
 
     if (state.turn === seat) {
         // Is a tsumo

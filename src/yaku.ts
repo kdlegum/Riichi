@@ -16,6 +16,7 @@ export type Win = {
     winningTile: Tile;
     tsumo: boolean;
     roundYaku?: Yaku[];
+    roundYakuman?: Yaku[];
 };
 
 export type Yaku = {
@@ -73,7 +74,10 @@ export type YakuName = "tanyao"
                      | "houtei"
                      | "rinshan"
                      | "doubleRiichi"
-                     | "ippatsu";
+                     | "ippatsu"
+                     | "tenhou"
+                     | "chiihou"
+                     | "renhou";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
