@@ -84,7 +84,9 @@ export type YakuName = "tanyao"
                      | "ippatsu"
                      | "tenhou"
                      | "chiihou"
-                     | "renhou";
+                     | "renhou"
+                     | "tsubamegaeshi"
+                     | "openRiichi";
 
 const CHUNCHANPAI_AS_INDEXES = CHUNCHANPAI.map((tile) => tileToIndex(tile));
 const YAOCHUUHAI_AS_INDEXES = YAOCHUUHAI.map((tile) => tileToIndex(tile));
