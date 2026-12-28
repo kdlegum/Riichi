@@ -30,6 +30,7 @@ export type RoundState = {
     roundWind: "E" | "S";
     rinshan: boolean;
     doubleRiichi: boolean[];
+    ippatsu: boolean[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number } 
@@ -89,7 +90,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): Round
         rules: rules,
         roundWind: "E",
         rinshan: false,
-        doubleRiichi: [false, false, false, false]
+        doubleRiichi: [false, false, false, false],
+        ippatsu: [false, false, false, false]
     };
 }
 
@@ -144,7 +146,7 @@ function offerKan(afterKan: RoundState, callers: number[]): RoundState {
     if (callers.length > 0) {
         return { ...afterKan, phase: "ron", callers };
     }
-    return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null };
+    return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null, ippatsu: [false, false, false, false] };
 }
 
 // Nobody won on the last discard, so what happens next?
@@ -252,7 +254,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             discards: state.discards.with(state.turn, [...state.discards[state.turn]!, action.tile]),
             passedRon: newPassedRon,
             doraCount: kanCount(state) + 1,
-            rinshan: false
+            rinshan: false,
+            ippatsu: state.ippatsu.with(state.turn, false)
         };
 
         // Who can win on this tile? They get asked before anyone can call it.
@@ -318,6 +321,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             discards: state.discards.with(state.turn, pond.slice(0, -1)),
             callers: [],
             turn: seat,
+            ippatsu: [false, false, false, false]
         };
     }
     if (action.type === "closedKan") {
@@ -338,7 +342,8 @@ export function applyAction(state: RoundState, action: Action): RoundState {
             melds: state.melds.with(state.turn, [...state.melds[state.turn]!, { type: "closedKan", consumed: action.consumed}]),
             hands: state.hands.with(state.turn, hand),
             doraCount: kanCount(state) + 2,
-            chankanTile: action.consumed[0]!
+            chankanTile: action.consumed[0]!,
+            ippatsu: [false, false, false, false]
         };
 
         // Only thirteen orphans can rob a closed kan.
@@ -387,12 +392,12 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         if (!isLegal) {
             throw new Error(`Cannot declare riichi with tile ${action.tile}`);
         }
+        // Check for double riichi
         if (state.melds.flat().length === 0 && state.discards[state.turn]!.length === 0) {
-            return { ...applyAction(state, { type: "discard", tile: action.tile }), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
+            return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), doubleRiichi: state.doubleRiichi.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
         }
-
         // throw first, then lock the hand: the tile you declare with can be any tile
-        return { ...applyAction(state, { type: "discard", tile: action.tile }), riichi: state.riichi.with(state.turn, true) };
+        return { ...applyAction(state, { type: "discard", tile: action.tile }), ippatsu: state.ippatsu.with(state.turn, true), riichi: state.riichi.with(state.turn, true) };
     }
 
     throw new Error(`Unknown action type: ${(action as any).type}`);
@@ -516,6 +521,10 @@ export function winOf(state: RoundState, seat: number): Win {
     // Rinshan
     if (state.rinshan && state.turn === seat) {
         roundYaku.push({name: "rinshan", han: 1});
+    }
+    // Ippatsu
+    if (state.ippatsu) {
+        roundYaku.push({name: "ippatsu", han: 1});
     }
 
 

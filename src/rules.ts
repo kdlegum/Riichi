@@ -62,7 +62,8 @@ export const STANDARD_RULES: YakuRules = {
     haitei: {on: true, closed: 1, open: 1},
     houtei: {on: true, closed: 1, open: 1},
     rinshan: {on: true, closed: 1, open: 1},
-    doubleRiichi: {on: true, closed: 2, open: 0}
+    doubleRiichi: {on: true, closed: 2, open: 0},
+    ippatsu: {on: true, closed: 1, open: 0}
 };
 
 // What a hand gets instead if the yaku on the left is off.
