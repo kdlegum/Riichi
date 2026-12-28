@@ -54,7 +54,7 @@ export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES): Score | 
         const fu = fuOf(win, reading);
         const numDora = (reading.yaku.length>0 && win.dora && !reading.yakuman) ? win.dora.dora + win.dora.ura + win.dora.red : 0;
         const han = reading.yaku.reduce((sum, yaku) => sum + yaku.han, 0) + numDora;
-        const base = basePoints(reading.yaku.reduce((sum, yaku) => sum + yaku.han, 0) + numDora, fu, reading.yakuman);
+        const base = basePoints(han, fu, reading.yakuman);
         if (base > bestBase) {
             bestBase = base;
             bestReading = reading;

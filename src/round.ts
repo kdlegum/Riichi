@@ -8,7 +8,7 @@ import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules } from "./rules.js";
-import { bestScore, Score } from "./points.js";
+import { bestScore, type Score } from "./points.js";
 import { countDora } from "./dora.js"
 
 
