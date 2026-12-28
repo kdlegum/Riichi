@@ -204,6 +204,17 @@ describe("part 3: no dealing into an open riichi", () => {
     expect(play(state, discard("4m")).phase).toBe("ron");
   });
 
+  it("works wherever the two players sit", () => {
+    // It's North's turn, and South is in open riichi.
+    const state = eastHolding(QUIET, [NO_YAKU, QUIET, "1344m 456p 789s EEC C"], {
+      riichi: [false, true, false, false],
+      openRiichi: [false, true, false, false],
+      turn: 3,
+    });
+    expect(canThrow(state)).not.toContain("4m");
+    expect(() => applyAction(state, discard("4m"))).toThrow();
+  });
+
   it("takes away a red five as well", () => {
     const state = eastHolding("13m 406p 789s EECC 9p", [QUIET, "34p 456m 789s NNN 55s", QUIET], OPEN); // waits for 2p and 5p
     expect(canThrow(state)).not.toContain("5pr");
