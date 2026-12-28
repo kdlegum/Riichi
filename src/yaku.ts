@@ -17,12 +17,19 @@ export type Win = {
     tsumo: boolean;
     roundYaku?: Yaku[];
     roundYakuman?: Yaku[];
+    dora?: Dora;
 };
 
 export type Yaku = {
     name: YakuName,
     han: number
 }
+
+export type Dora = {
+    dora: number,
+    red: number,
+    ura: number
+};
 
 export type Reading = { split: HandSplit | null; yaku: Yaku[]; yakuman: boolean };
 

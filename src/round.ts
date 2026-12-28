@@ -3,12 +3,13 @@ import type { Tile } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { indexToTile, isThirteenOrphans, tileToIndex, waits } from "./win.js";
-import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, openKanOptions, ponOptions, type Meld } from "./calls.js";
+import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, meldTiles, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules } from "./rules.js";
 import { bestScore } from "./points.js";
+import { countDora } from "./dora.js"
 
 
 export type RoundState = {
@@ -501,7 +502,6 @@ function isFirstTurn(state: RoundState, seat: number): boolean {
 }
 
 export function winOf(state: RoundState, seat: number): Win {
-
     const roundYaku: Yaku[] = [];
     const roundYakuman: Yaku[] = [];
     // Double riichi
@@ -544,6 +544,17 @@ export function winOf(state: RoundState, seat: number): Win {
     if (isFirstTurn(state, seat) && seat !== 0 && state.turn !== seat) {
         roundYaku.push({name: "renhou", han: 8});
     }
+    // Dora
+    const wholeHand: Tile[] = state.turn === seat ? 
+        [...state.hands[seat]!, ...state.melds[seat]!.flatMap((m) => meldTiles(m))] : 
+        [...state.hands[seat]!, tileOnOffer(state), ...state.melds[seat]!.flatMap((m) => meldTiles(m))];
+    // Normal dora
+    const doraCount = countDora(wholeHand, doraIndicators(state));
+    // Ura dora
+    const uraCount = state.riichi[seat] ? countDora(wholeHand, uraIndicators(state)) : 0;
+    // aka
+    const akadoraCount = wholeHand.filter((t) => t === "5mr" || t === "5pr" || t === "5sr").length;
+
 
     if (state.turn === seat) {
         // Is a tsumo
@@ -554,7 +565,8 @@ export function winOf(state: RoundState, seat: number): Win {
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
             winningTile: state.hands[seat]!.at(-1)!,
             roundYaku: roundYaku,
-            roundYakuman: roundYakuman
+            roundYakuman: roundYakuman,
+            dora: { dora: doraCount, ura: uraCount, red: akadoraCount }
          };
     }
     else {
@@ -566,7 +578,8 @@ export function winOf(state: RoundState, seat: number): Win {
             seatWind: ["E", "S", "W", "N"][seat]! as Tile, 
             winningTile: tileOnOffer(state),
             roundYaku: roundYaku,
-            roundYakuman: roundYakuman
+            roundYakuman: roundYakuman,
+            dora: { dora: doraCount, ura: uraCount, red: akadoraCount }
          };
     }
 }
