@@ -6,7 +6,7 @@ import { CHUNCHANPAI, YAOCHUUHAI, TERMINALS, HONORS } from "./tiles.js"
 import { meldTiles } from "./calls.js"
 import { HandSet, HandSplit, splitHand } from "./split.js";
 import { yakumanOf } from "./yakuman.js";
-import { applyRules, STANDARD_RULES, type YakuRules } from "./rules.js";
+import { applyRules, STANDARD_RULES, STANDARD_TABLE, TableRules, type YakuRules } from "./rules.js";
 
 export type Win = {
     hand: Tile[];
@@ -321,7 +321,7 @@ export function setYaku(win: Win, split: HandSplit) : Yaku[] {
     return yakus;
 }
 
-export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Reading[] {
+export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES, table: TableRules = STANDARD_TABLE): Reading[] {
     const readings: Reading[] = [];
     const open = isOpen(win.melds);
     const handSplits = splitHand(win.hand, win.melds.length);
@@ -333,7 +333,7 @@ export function winReadings(win: Win, rules: YakuRules = STANDARD_RULES): Readin
             readings.push({ split: handSplit, yaku: applyRules([...tileYaku(win), ...setYaku(win, handSplit), ...(win.roundYaku ?? [])], rules, open), yakuman: false });
         }
     }
-    if (isSevenPairs(win.hand)) {
+    if (isSevenPairs(win.hand, table.quadChiitoi)) {
         const yakuman = applyRules(yakumanOf(win, null), rules, open);
         if (yakuman.length > 0) {
             readings.push({ split: null, yaku: yakuman, yakuman: true });
