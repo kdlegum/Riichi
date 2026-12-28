@@ -1,16 +1,19 @@
 import { type Reading, type Win, winReadings } from "./yaku.js"
-import { type YakuRules, STANDARD_RULES } from "./rules.js";
+import { type YakuRules, STANDARD_RULES, STANDARD_TABLE, TableRules } from "./rules.js";
 import { fuOf } from "./fu.js"
 
 function roundUpTo100(n: number): number {
     return Math.ceil(n / 100) * 100;
 }
 
-export function basePoints(han: number, fu: number, yakuman: boolean=false): number {
+export function basePoints(han: number, fu: number, yakuman: boolean=false, tableRules: TableRules = STANDARD_TABLE): number {
     if (yakuman && han >= 13) {
         return 8000 * Math.floor(han/13);
     }
     if (han === 0) { return 0; }
+    if (tableRules.kiriageMangan && ((han === 4 && fu === 30) || (han === 3 && fu === 60))) {
+        return 2000;
+    }
     if (han <= 4) {
         return Math.min(2000, fu * Math.pow(2, han+2));
     }
@@ -45,8 +48,8 @@ export function tsumoPoints(base: number, dealer: boolean): tsumoPoints {
 
 export type Score = { reading: Reading; han: number; fu: number; base: number };
 
-export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES): Score | null {
-    const readings = winReadings(win, rules);
+export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES, tableRules: TableRules = STANDARD_TABLE): Score | null {
+    const readings = winReadings(win, rules, tableRules);
     let bestBase = 0;
     let bestReading: Reading | null = null;
     let bestHan = 0;
@@ -54,7 +57,7 @@ export function bestScore(win: Win, rules: YakuRules = STANDARD_RULES): Score | 
         const fu = fuOf(win, reading);
         const numDora = (reading.yaku.length>0 && win.dora && !reading.yakuman) ? win.dora.dora + win.dora.ura + win.dora.red : 0;
         const han = reading.yaku.reduce((sum, yaku) => sum + yaku.han, 0) + numDora;
-        const base = basePoints(han, fu, reading.yakuman);
+        const base = basePoints(han, fu, reading.yakuman, tableRules);
         if (base > bestBase) {
             bestBase = base;
             bestReading = reading;

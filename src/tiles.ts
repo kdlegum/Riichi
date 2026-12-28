@@ -1,3 +1,5 @@
+import { STANDARD_TABLE } from "./rules.js";
+
 export type Tile = "1m" | "2m" | "3m" | "4m" | "5m" | "5mr" | "6m" | "7m" | "8m" | "9m" |
   "1p" | "2p" | "3p" | "4p" | "5p" | "5pr" | "6p" | "7p" | "8p" | "9p" |
   "1s" | "2s" | "3s" | "4s" | "5s" | "5sr" | "6s" | "7s" | "8s" | "9s" |
@@ -32,7 +34,7 @@ export const TILE_KINDS: readonly Tile[] = [
     "E", "S", "W", "N", "P", "F", "C",
 ];
 
-export function allTiles(): Tile[] {
+export function allTiles(redFives: number=STANDARD_TABLE.redFives): Tile[] {
     const nonRedNumbers: Tile[] = [
         "1m", "2m", "3m", "4m", "6m", "7m", "8m", "9m",
         "1p", "2p", "3p", "4p", "6p", "7p", "8p", "9p",
@@ -41,8 +43,11 @@ export function allTiles(): Tile[] {
 
     const nonReds: Tile[] = nonRedNumbers.concat(HONORS);
 
-    const fives: Tile[] = ["5m", "5m", "5m", "5mr", "5p", "5p", "5p", "5pr", "5s", "5s", "5s", "5sr"];
-
+    const fives: Tile[] = [];
+    for (const suit of ["m", "p", "s"] as const) {
+        for (let i = 0; i < 4 - redFives; i++) { fives.push(`5${suit}`) };
+        for (let i = 0; i < redFives; i++) { fives.push(`5${suit}r`) };
+    }
     return nonReds.concat(nonReds).concat(nonReds).concat(nonReds).concat(fives);
     
 }

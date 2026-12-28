@@ -7,7 +7,7 @@ import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, meldT
 import { removeOneTile } from "./hand.js";
 import { riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
-import { STANDARD_RULES, type YakuRules } from "./rules.js";
+import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
 import { countDora } from "./dora.js";
 
@@ -34,6 +34,7 @@ export type RoundState = {
     ippatsu: boolean[];
     riichiDiscard: boolean;
     openRiichi: boolean[];
+    table: TableRules;
 }
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
@@ -73,8 +74,8 @@ function canKan(state: RoundState): boolean {
     return state.liveWall.length > 0 && kanCount(state) < 4;
 }
 
-export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): RoundState {
-    const wall = buildWall(seed);
+export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table: TableRules=STANDARD_TABLE): RoundState {
+    const wall = buildWall(seed, table.redFives);
     const { hands, liveWall, deadWall } = deal(wall);
     return {
         hands,
@@ -97,7 +98,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES): Round
         rinshan: false,
         doubleRiichi: [false, false, false, false],
         ippatsu: [false, false, false, false],
-        riichiDiscard: false
+        riichiDiscard: false,
+        table: table
     };
 }
 
@@ -108,7 +110,7 @@ function isRiichi(state: RoundState, seat: number): boolean {
 // the closed kans the current player may make: in riichi there are extra rules
 function closedKansNow(state: RoundState): Tile[][] {
     const hand = state.hands[state.turn]!;
-    return isRiichi(state, state.turn) ? riichiKanOptions(hand, state.melds[state.turn]!) : closedKanOptions(hand);
+    return isRiichi(state, state.turn) ? riichiKanOptions(hand, state.melds[state.turn]!, state.table.quadChiitoi) : closedKanOptions(hand);
 }
 
 // tiles the current player may not throw: right after a call, or because they deal into an open riichi
@@ -137,7 +139,7 @@ function tileOnOffer(state: RoundState): Tile {
 }
 
 function canWin(state: RoundState, seat: number): boolean {
-    return bestScore(winOf(state, seat), state.rules) !== null;
+    return bestScore(winOf(state, seat), state.rules, state.table) !== null;
 }
 
 function canRon(state: RoundState, seat: number): boolean {
@@ -194,7 +196,8 @@ function afterNoRon(state: RoundState): RoundState {
 // callers[0] has just said ron (and is in winners) or pass. Who's next?
 function nextRonAnswer(state: RoundState): RoundState {
     const callers = state.callers.slice(1);
-    if (callers.length > 0) {
+    const headBumped = state.table.headBump && state.winners.length > 0; // 頭ハネ: the first ron ends it
+    if (callers.length > 0 && !headBumped) {
         return { ...state, callers };
     }
     if (state.winners.length > 0) {
@@ -202,7 +205,7 @@ function nextRonAnswer(state: RoundState): RoundState {
             ...state,
             phase: "over",
             callers: [],
-            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules)!) },
+            result: { type: "ron", winners: state.winners, from: state.turn, tile: tileOnOffer(state), scores: state.winners.map((winner) => bestScore(winOf(state, winner), state.rules, state.table)!) },
         };
     }
     if (state.chankanTile !== null) {
@@ -296,7 +299,7 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return {
             ...state,
             phase: "over",
-            result: { type: "tsumo", winner: state.turn, score: bestScore(winOf(state, state.turn), state.rules)! },
+            result: { type: "tsumo", winner: state.turn, score: bestScore(winOf(state, state.turn), state.rules, state.table)! },
         };
     }
 
@@ -437,7 +440,7 @@ function openRiichiTiles(state: RoundState): Tile[] {
         for (const offset of [1, 2, 3]) {
             const seat = (state.turn+offset) % 4;
             if (state.openRiichi[seat] && !isFuriten(state, seat)) {
-                openRiichiWaits.push(...waits(state.hands[seat]!, state.melds[seat]!.length))
+                openRiichiWaits.push(...waits(state.hands[seat]!, state.melds[seat]!.length, state.table.quadChiitoi))
             }
         }
         return state.hands[state.turn]!.filter((tile) => openRiichiWaits.map((tile) => tileToIndex(tile)).includes(tileToIndex(tile)));
@@ -482,7 +485,7 @@ export function legalActions(state: RoundState): Action[] {
 
         // 4 tiles left means you get at least one more draw
         if (state.phase === "discard" && state.liveWall.length >= 4) {
-            for (const tile of riichiOptions(hand, state.melds[state.turn]!)) {
+            for (const tile of riichiOptions(hand, state.melds[state.turn]!, state.table.quadChiitoi)) {
                 if (!forbiddenNow(state).includes(tile)) {
                     actions.push({ type: "riichi", tile });
                     if (state.rules.openRiichi.on) {
@@ -540,7 +543,7 @@ export function isFuriten(state: RoundState, seat: number): boolean {
         return true;
     }
     const thrown = allDiscardTiles(state, seat);
-    return waits(state.hands[seat]!, state.melds[seat]!.length).some((wait) => thrown.includes(wait));
+    return waits(state.hands[seat]!, state.melds[seat]!.length, state.table.quadChiitoi).some((wait) => thrown.includes(wait));
 }
 
 // Return true if there are no discards in their river, and no melds in the whole table.
@@ -643,7 +646,7 @@ function markMissedWins(state: RoundState, callers: number[]): RoundState {
     // For 巡内フリテン, every player who waits for that tile but isn't in callers gets passedRon = true.
     let playerWaits: Tile[][] = [];
     for (let i = 0; i < state.hands.length; i++) {
-        playerWaits.push(waits(state.hands[i]!, state.melds[i]!.length));
+        playerWaits.push(waits(state.hands[i]!, state.melds[i]!.length, state.table.quadChiitoi));
     }
     const tile = indexToTile(tileToIndex(tileOnOffer(state)));
     const newPassedRon = state.passedRon.map((passed, index) => passed || playerWaits[index]!.includes(tile) && !callers.includes(index) && state.turn !== index);

@@ -25,6 +25,10 @@ export function ponOptions(hand: readonly Tile[], tile: Tile): Tile[][] {
     if (plain.length >= 1 && red.length >= 1) {
         options.push([plain[0]!, red[0]!]);
     }
+    // if there's at least 2 reds, push [red, red] (by local rules)
+    if (red.length >= 2) {
+        options.push([red[0]!, red[1]!]);
+    }
     return options;
 }
 
