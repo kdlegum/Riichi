@@ -5,7 +5,7 @@ import { deal } from "./deal.js";
 import { indexToTile, isThirteenOrphans, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, meldTiles, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
-import { riichiKanOptions, riichiOptions } from "./riichi.js";
+import { isTenpai, riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
@@ -66,7 +66,7 @@ export function uraIndicators(state: RoundState): Tile[] {
 }
 
 export function actingSeat(state: RoundState): number {
-    return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
+    return state.phase === "call" || state.phase === "ron" || state.phase === "declare" ? state.callers[0]! : state.turn;
 }
 
 function kanCount(state: RoundState): number {
@@ -173,11 +173,7 @@ function offerKan(afterKan: RoundState, callers: number[]): RoundState {
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
     if (state.liveWall.length === 0) {
-        const tenpaiPlayers = [0, 1, 2, 3].filter((i) => isRiichi(state, i));
-        if (tenpaiPlayers.length > 0) {
-            return { ...state, phase: "declare", callers: tenpaiPlayers, turn: tenpaiPlayers[0]! };
-        }
-        return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: [false, false, false, false] } };
+        return { ...state, phase: "declare", callers: [0, 1, 2, 3] };
     }
 
     const tile = lastDiscard(state);
@@ -220,6 +216,14 @@ function nextRonAnswer(state: RoundState): RoundState {
         return offerKan(state, []); // everyone passed, so the kan goes ahead
     }
     return afterNoRon(state);
+}
+
+function nextDeclareAnswer(state: RoundState): RoundState {
+    const declarers = state.callers.slice(1);
+    if (declarers.length > 0) {
+        return { ...state, callers: declarers };
+    }
+    return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: state.tenpaiDeclared } };
 }
 
 export function applyAction(state: RoundState, action: Action): RoundState {
@@ -436,6 +440,15 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return { ...afterRiichi };
     }
 
+    if (action.type === "declareNoten" || action.type === "declareTenpai") {
+        
+        const isLegal = legalActions(state).some((a) => a.type === action.type);
+        if (!isLegal) {
+            throw new Error(`Cannot declare ${action.type}`);
+        }
+        return nextDeclareAnswer({ ...state, tenpaiDeclared: state.tenpaiDeclared.with(actingSeat(state), action.type === "declareTenpai") });
+    }
+
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
@@ -529,6 +542,18 @@ export function legalActions(state: RoundState): Action[] {
     }
     if (state.phase === "ron") {
         return [{ type: "ron" }, { type: "pass"}];
+    }
+    if (state.phase === "declare") {
+        const player = actingSeat(state);
+        if (isRiichi(state, player)) {
+            return [{ type: "declareTenpai" }];
+        }
+        else if (isTenpai(state.hands[player]!, state.melds[player]!, state.table.quadChiitoi)) {
+            return [{ type: "declareTenpai" }, { type: "declareNoten" }];
+        }
+        else {
+            return [{ type: "declareNoten" }];
+        }
     }
 
     return [];
