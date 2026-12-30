@@ -40,7 +40,11 @@ export type RoundState = {
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
                         | { type: "ron", winners: number[], from: number, tile: Tile, scores: Score[] } 
-                        | { type: "exhaustiveDraw", tenpai: boolean[], nagashiMangan: number[] };
+                        | { type: "exhaustiveDraw", tenpai: boolean[], nagashiMangan: number[] }
+                        | { type: "abortiveDraw", reason: reason };
+
+export type reason = "nineTerminalDraw" | "fourWindDraw" | "fourKanDraw" | "fourRiichiDraw";
+
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -55,7 +59,8 @@ export type Action = { type: "draw" }
                    | { type: "riichi", tile: Tile }
                    | { type: "openRiichi", tile: Tile }
                    | { type: "declareTenpai" }
-                   | { type: "declareNoten"};
+                   | { type: "declareNoten"}
+                   | { type: "declareNineTerminals" };
 
 export function doraIndicators(state: RoundState): Tile[] {
     return state.deadWall.slice(4, 4 + state.doraCount);
@@ -455,6 +460,14 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return nextDeclareAnswer({ ...state, tenpaiDeclared: state.tenpaiDeclared.with(actingSeat(state), action.type === "declareTenpai") });
     }
 
+    if (action.type === "declareNineTerminals") {
+        const isLegal = legalActions(state).some((a) => a.type === action.type);
+        if (!isLegal) {
+            throw new Error(`Cannot declare nine terminals`);
+        }
+        return { ...state, phase: "over", result: { type: "abortiveDraw", reason: "nineTerminalDraw" }};
+    }
+
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
@@ -475,6 +488,17 @@ function openRiichiTiles(state: RoundState): Tile[] {
 }
 
 export function legalActions(state: RoundState): Action[] {
+    if (state.phase === "draw" && isFirstTurn(state, state.turn)) {
+        const seenTerminals: Tile[] = [];
+        for (const tile of state.hands[state.turn]!) {
+            if (YAOCHUUHAI.includes(tile) && !seenTerminals.includes(tile)) {
+                seenTerminals.push(tile);
+            }
+        }
+        if (seenTerminals.length >= 9) {
+            return [{type: "declareNineTerminals"}];
+        }
+    }
     if (state.phase === "draw" || state.phase === "drawAfterKan") {
         return [{ type: "draw" }];
     }
