@@ -5,7 +5,7 @@
 //   nineTerminals  九種九牌   On your very first turn, if nobody has called or kanned anything
 //                            and your 14 tiles have 9 or more DIFFERENT terminals and honours,
 //                            you may end the round. It's your choice: a new action,
-//                            { type: "nineTerminals" }.
+//                            { type: "declareNineTerminals" }.
 //   fourWinds      四風連打   Everybody's first discard is the same wind, without any calls.
 //   fourRiichi     四家立直   All four players are in riichi.
 //   fourKans       四槓散了   There are four kans, made by two or more players. The round ends
@@ -16,7 +16,7 @@
 // first: the round is only a draw if nobody wins on it.
 //
 // New RoundResult:  { type: "abortiveDraw",
-//                     reason: "nineTerminals" | "fourWinds" | "fourRiichi" | "fourKans" }
+//                     reason: "nineTerminalDraw" | "fourWindDraw" | "fourRiichiDraw" | "fourKanDraw" }
 import { describe, expect, it } from "vitest";
 import type { Meld } from "./calls.js";
 import { parseHand } from "./hand.js";
@@ -27,7 +27,7 @@ import type { Tile } from "./tiles.js";
 const DRAW: Action = { type: "draw" };
 const RON: Action = { type: "ron" };
 const PASS: Action = { type: "pass" };
-const NINE: Action = { type: "nineTerminals" };
+const NINE: Action = { type: "declareNineTerminals" };
 const discard = (tile: Tile): Action => ({ type: "discard", tile });
 const riichi = (tile: Tile): Action => ({ type: "riichi", tile });
 const kanOf = (tile: Tile): Meld => ({ type: "closedKan", consumed: [tile, tile, tile, tile] });
@@ -75,7 +75,7 @@ describe("nine terminals", () => {
   });
 
   it("ends the round", () => {
-    expect(play(holding(0, NINE_KINDS), NINE)).toMatchObject(abortedBy("nineTerminals"));
+    expect(play(holding(0, NINE_KINDS), NINE)).toMatchObject(abortedBy("nineTerminalDraw"));
   });
 
   it("needs nine different ones", () => {
@@ -109,11 +109,11 @@ describe("four winds", () => {
   const NNN: Tile[][] = [["N"], ["N"], ["N"], []];
 
   it("ends the round when everybody's first discard is the same wind", () => {
-    expect(play(holding(3, HAND, { discards: NNN }), discard("N"))).toMatchObject(abortedBy("fourWinds"));
+    expect(play(holding(3, HAND, { discards: NNN }), discard("N"))).toMatchObject(abortedBy("fourWindDraw"));
   });
 
   it("also counts if the last one is a riichi", () => {
-    expect(play(holding(3, HAND, { discards: NNN }), riichi("N"))).toMatchObject(abortedBy("fourWinds"));
+    expect(play(holding(3, HAND, { discards: NNN }), riichi("N"))).toMatchObject(abortedBy("fourWindDraw"));
   });
 
   it("goes on in every other case", () => {
@@ -134,7 +134,7 @@ describe("four riichi", () => {
   const southWaitsFor = (tile: string) => ({ hands: [QUIET, "123m 456p 789s FFF" + tile, QUIET, HAND].map(parseHand) });
 
   it("ends the round when the last player declares", () => {
-    expect(play(holding(3, HAND, others), riichi("N"))).toMatchObject(abortedBy("fourRiichi"));
+    expect(play(holding(3, HAND, others), riichi("N"))).toMatchObject(abortedBy("fourRiichiDraw"));
   });
 
   it("isn't a draw if somebody wins on that tile", () => {
@@ -145,7 +145,7 @@ describe("four riichi", () => {
 
   it("is a draw if they pass on it", () => {
     const state = play(holding(3, HAND, { ...others, ...southWaitsFor("N") }), riichi("N"), PASS);
-    expect(state).toMatchObject(abortedBy("fourRiichi"));
+    expect(state).toMatchObject(abortedBy("fourRiichiDraw"));
   });
 
   it("goes on with three, or without the riichi", () => {
@@ -172,7 +172,7 @@ describe("four kans", () => {
   it("ends the round with the next discard", () => {
     const state = eastKans(SHARED);
     expect(state.phase).toBe("discard");
-    expect(play(state, discard("C"))).toMatchObject(abortedBy("fourKans"));
+    expect(play(state, discard("C"))).toMatchObject(abortedBy("fourKanDraw"));
   });
 
   it("still lets you win with the extra tile", () => {
@@ -185,7 +185,7 @@ describe("four kans", () => {
     const hands = ["123m 456p 789s EEEE C", QUIET, QUIET, "123m 456p 789s FFF C"].map(parseHand);
     const state = play(eastKans(SHARED, { hands }), discard("C"));
     expect(state.phase).toBe("ron");
-    expect(play(state, PASS)).toMatchObject(abortedBy("fourKans"));
+    expect(play(state, PASS)).toMatchObject(abortedBy("fourKanDraw"));
   });
 
   it("goes on when one player made all four", () => {
