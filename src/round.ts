@@ -1,5 +1,5 @@
 
-import type { Tile } from "./tiles.js";
+import { type Tile, YAOCHUUHAI } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { indexToTile, isThirteenOrphans, tileToIndex, waits } from "./win.js";
@@ -40,7 +40,7 @@ export type RoundState = {
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
                         | { type: "ron", winners: number[], from: number, tile: Tile, scores: Score[] } 
-                        | { type: "exhaustiveDraw", tenpai: boolean[] };
+                        | { type: "exhaustiveDraw", tenpai: boolean[], nagashiMangan: number[] };
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -223,7 +223,13 @@ function nextDeclareAnswer(state: RoundState): RoundState {
     if (declarers.length > 0) {
         return { ...state, callers: declarers };
     }
-    return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: state.tenpaiDeclared } };
+    return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: state.tenpaiDeclared, nagashiMangan: state.table.nagashiMangan === true ? [0, 1, 2, 3].filter((seat) => isNagashiMangan(state, seat)) : [] } };
+}
+
+function isNagashiMangan(state: RoundState, seat: number): boolean {
+    const allMelds = state.melds.flat();
+    const ownDiscards = state.discards[seat]!;
+    return ownDiscards.every((tile) => YAOCHUUHAI.includes(tile)) && allMelds.every((meld) => meld.type === "closedKan" || meld.from !== seat);
 }
 
 export function applyAction(state: RoundState, action: Action): RoundState {

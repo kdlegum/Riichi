@@ -88,14 +88,16 @@ export type TableRules = {
     headBump: boolean,
     kiriageMangan: boolean,
     redFives: number,
-    quadChiitoi: boolean
+    quadChiitoi: boolean,
+    nagashiMangan: boolean
 }
 
 export const STANDARD_TABLE: TableRules = {
     headBump: false,
     kiriageMangan: false,
     redFives: 1,
-    quadChiitoi: false
+    quadChiitoi: false,
+    nagashiMangan: true
 }
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
