@@ -18,7 +18,7 @@ export type RoundState = {
     liveWall: Tile[];
     deadWall: Tile[];
     turn: number;
-    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan" | "ron";
+    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan" | "ron" | "declare";
     result: RoundResult | null;
     melds: Meld[][];
     callers: number[];
@@ -34,12 +34,13 @@ export type RoundState = {
     ippatsu: boolean[];
     riichiDiscard: boolean;
     openRiichi: boolean[];
-    table: TableRules;
+    table: TableRules
+    tenpaiDeclared: boolean[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
                         | { type: "ron", winners: number[], from: number, tile: Tile, scores: Score[] } 
-                        | { type: "exhaustiveDraw" };
+                        | { type: "exhaustiveDraw", tenpai: boolean[] };
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -52,7 +53,9 @@ export type Action = { type: "draw" }
                    | { type: "addedKan", tile: Tile }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile }
-                   | { type: "openRiichi", tile: Tile };
+                   | { type: "openRiichi", tile: Tile }
+                   | { type: "declareTenpai" }
+                   | { type: "declareNoten"};
 
 export function doraIndicators(state: RoundState): Tile[] {
     return state.deadWall.slice(4, 4 + state.doraCount);
@@ -99,7 +102,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table:
         doubleRiichi: [false, false, false, false],
         ippatsu: [false, false, false, false],
         riichiDiscard: false,
-        table: table
+        table: table,
+        tenpaiDeclared: [false, false, false, false]
     };
 }
 
@@ -169,7 +173,11 @@ function offerKan(afterKan: RoundState, callers: number[]): RoundState {
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
     if (state.liveWall.length === 0) {
-        return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw" } };
+        const tenpaiPlayers = [0, 1, 2, 3].filter((i) => isRiichi(state, i));
+        if (tenpaiPlayers.length > 0) {
+            return { ...state, phase: "declare", callers: tenpaiPlayers, turn: tenpaiPlayers[0]! };
+        }
+        return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: [false, false, false, false] } };
     }
 
     const tile = lastDiscard(state);
