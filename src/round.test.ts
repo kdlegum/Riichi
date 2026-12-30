@@ -15,7 +15,7 @@
 //               | "drawAfterKan" | "declare" | "over"
 //     result:   null while playing, then one of
 //                 { type: "tsumo", winner: number }
-//                 { type: "exhaustiveDraw", tenpai, nagashi }   the wall ran out
+//                 { type: "exhaustiveDraw", tenpai, nagashiMangan }   the wall ran out
 //                 { type: "abortiveDraw", reason }   see abortive-draws.test.ts
 //   }
 //
@@ -427,7 +427,7 @@ describe("actingSeat", () => {
 });
 
 describe("applyAction: illegal moves throw an error", () => {
-  const over = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashi: [] } });
+  const over = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashiMangan: [] } });
   const cases: [string, RoundState, Action][] = [
     ["discarding before drawing", startRound(SEED), { type: "discard", tile: startRound(SEED).hands[0]![0]! }],
     ["drawing twice", eastHolding(NOT_WINNING), { type: "draw" }],
@@ -552,7 +552,7 @@ describe("legalActions", () => {
   });
 
   it("is empty once the round is over", () => {
-    const state = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashi: [] } });
+    const state = eastHolding(WINNING, { phase: "over", result: { type: "exhaustiveDraw", tenpai: [false, false, false, false], nagashiMangan: [] } });
     expect(legalActions(state)).toEqual([]);
   });
 });

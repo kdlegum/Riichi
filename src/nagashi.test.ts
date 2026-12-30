@@ -7,7 +7,7 @@
 //
 // The result says who has it, as a list of seats:
 //
-//   { type: "exhaustiveDraw", tenpai: boolean[], nagashi: number[] }
+//   { type: "exhaustiveDraw", tenpai: boolean[], nagashiMangan: number[] }
 //
 // It has nothing to do with being tenpai: everybody still gets asked, as before.
 // The points come in part 3.
@@ -45,7 +45,7 @@ function nagashi(lastTile: Tile, discards: Tile[][], changes: Partial<RoundState
     ...changes,
   });
   const { result } = play(state, { type: "discard", tile: lastTile }, NOTEN, NOTEN, NOTEN, NOTEN);
-  return result?.type === "exhaustiveDraw" ? result.nagashi : null;
+  return result?.type === "exhaustiveDraw" ? result.nagashiMangan : null;
 }
 
 describe("nagashi mangan", () => {
