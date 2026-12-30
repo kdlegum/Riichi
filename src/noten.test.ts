@@ -5,13 +5,13 @@
 // show it.
 //
 // New phase:          "declare"     waiting for callers[0] to say tenpai or noten
-// New actions:        { type: "tenpai" }, { type: "noten" }
-// New in RoundState:  tenpai: boolean[]     who has said tenpai, all false at the start
+// New actions:        { type: "declareTenpai" }, { type: "declareNoten" }
+// New in RoundState:  tenpaiDeclared: boolean[]     who has said tenpai, all false at the start
 //
 // Everybody gets asked, starting with East, also if noten is all they can say.
 //
 //   "discard" or "ron"  --the wall is empty and nobody won-->  "declare"
-//   "declare"  --tenpai/noten-->  "declare"   if somebody still has to answer
+//   "declare"  --declareTenpai/declareNoten-->  "declare"   if somebody still has to answer
 //                                 "over"      if not
 //
 // The result is now { type: "exhaustiveDraw", tenpai: boolean[] }.
@@ -22,8 +22,8 @@ import { actingSeat, applyAction, legalActions, startRound, type Action, type Ro
 import { STANDARD_TABLE } from "./rules.js";
 import type { Tile } from "./tiles.js";
 
-const TENPAI: Action = { type: "tenpai" };
-const NOTEN: Action = { type: "noten" };
+const TENPAI: Action = { type: "declareTenpai" };
+const NOTEN: Action = { type: "declareNoten" };
 const QUIET = "1199m 1199p 19s SWP"; // noten
 const READY = "123m 456p 789s FFF 5s"; // tenpai
 
@@ -57,7 +57,7 @@ function lastDiscard(hands: [string, string, string, string], changes: Partial<R
 describe("when the wall runs out", () => {
   it("asks everybody, starting with East", () => {
     const state = lastDiscard([QUIET, READY, QUIET, READY]);
-    expect(startRound(2026).tenpai).toEqual([false, false, false, false]);
+    expect(startRound(2026).tenpaiDeclared).toEqual([false, false, false, false]);
     expect(state.phase).toBe("declare");
     expect(state.result).toBeNull();
     expect(state.callers).toEqual([0, 1, 2, 3]);

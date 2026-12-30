@@ -18,7 +18,7 @@ import { applyAction, startRound, type Action, type RoundState } from "./round.j
 import { STANDARD_TABLE } from "./rules.js";
 import type { Tile } from "./tiles.js";
 
-const NOTEN: Action = { type: "noten" };
+const NOTEN: Action = { type: "declareNoten" };
 const QUIET = "2255m 2255p 55s SWP"; // does nothing with the tiles thrown here
 
 function deepFreeze<T>(value: T): T {
