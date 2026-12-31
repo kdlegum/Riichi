@@ -488,17 +488,6 @@ function openRiichiTiles(state: RoundState): Tile[] {
 }
 
 export function legalActions(state: RoundState): Action[] {
-    if (state.phase === "draw" && isFirstTurn(state, state.turn)) {
-        const seenTerminals: Tile[] = [];
-        for (const tile of state.hands[state.turn]!) {
-            if (YAOCHUUHAI.includes(tile) && !seenTerminals.includes(tile)) {
-                seenTerminals.push(tile);
-            }
-        }
-        if (seenTerminals.length >= 9) {
-            return [{type: "declareNineTerminals"}];
-        }
-    }
     if (state.phase === "draw" || state.phase === "drawAfterKan") {
         return [{ type: "draw" }];
     }
@@ -516,6 +505,20 @@ export function legalActions(state: RoundState): Action[] {
                 if (!openRiichiTiles(state).includes(option)) {
                     actions.push({ type: "addedKan", tile: option });
                 }
+            }
+        }
+
+        // if first turn and there are at least 9 terminals, you can call nineTerminalDraw
+
+        if (isFirstTurn(state, state.turn) && state.table.nineTerminals) {
+            const seenTerminals: Tile[] = [];
+            for (const tile of state.hands[state.turn]!) {
+                if (YAOCHUUHAI.includes(tile) && !seenTerminals.includes(tile)) {
+                    seenTerminals.push(tile);
+                }
+            }
+            if (seenTerminals.length >= 9) {
+                actions.push({type: "declareNineTerminals"});
             }
         }
 
