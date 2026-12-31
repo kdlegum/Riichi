@@ -175,8 +175,25 @@ function offerKan(afterKan: RoundState, callers: number[]): RoundState {
     return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null, ippatsu: [false, false, false, false] };
 }
 
+function isAbortiveDraw(state: RoundState): reason | null {
+    // 四風連打
+    if (state.table.fourWinds) {
+        if (state.melds.flat().length === 0 && state.discards.every((river) => river.length === 1)) {
+            const first = state.discards[0]![0]!;
+            if (state.discards.every((river) => river[0] === first) && ["N", "S", "E", "W"].includes(first)) {
+                return "fourWindDraw";
+            }
+        }
+    }
+    // 
+    return null;
+}
+
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
+    if (isAbortiveDraw(state)) {
+        return { ...state, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
+    }
     if (state.liveWall.length === 0) {
         return { ...state, phase: "declare", callers: [0, 1, 2, 3] };
     }
