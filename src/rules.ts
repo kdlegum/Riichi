@@ -94,7 +94,8 @@ export type TableRules = {
     fourWinds: boolean,
     fourRiichi: boolean,
     fourKans: boolean,
-    startingPoints: number
+    startingPoints: number,
+    honbaValue: number
 }
 
 export const STANDARD_TABLE: TableRules = {
@@ -107,7 +108,8 @@ export const STANDARD_TABLE: TableRules = {
     fourWinds: true,
     fourRiichi: true,
     fourKans: true,
-    startingPoints: 25000
+    startingPoints: 25000,
+    honbaValue: 300
 }
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
