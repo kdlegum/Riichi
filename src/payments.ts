@@ -53,26 +53,50 @@ export function payments(state: RoundState): number[] {
         let honbaPaid = false;
         let riichiSticksPaid = false;
         for (let i = 0; i < result.winners.length; i++) {
+
             const winner = result.winners[i]!;
             const score  = result.scores[i]!;
-            const points = ronPoints(score.base, winner===0)
 
-            // Pay points for the yaku
-            changes[winner]! += points
-            changes[result.from]! -= points
-
-            // Pay honba
-            if (!honbaPaid) {
-                changes[winner]! += state.honba * state.table.honbaValue
-                honbaPaid = true;
-                changes[result.from]! -= state.honba * state.table.honbaValue
+            if (result.scores[i]!.reading.yakuman){
+                for (const yakuman of result.scores[i]!.reading.yaku) {
+                    const paoValue = pao(state.melds[winner]!, yakuman.name);
+                    const baseScore = yakuman.han / 13 * 8000;
+                    if (paoValue !== null) {
+                        changes[paoValue]! -= (1/2) * ronPoints(baseScore, winner===0);
+                        changes[result.from]! -= (1/2) * ronPoints(baseScore, winner===0);
+                        changes[winner]! += ronPoints(baseScore, winner===0);
+                        // If pao, pao player pays all the honba
+                        changes[paoValue]! -= state.honba * state.table.honbaValue;
+                        changes[winner]! += state.honba * state.table.honbaValue;
+                    }
+                    else {
+                        changes[result.from]! -= ronPoints(baseScore, winner===0);
+                        changes[winner]! += ronPoints(baseScore, winner===0);
+                        changes[result.from]! -= state.honba * state.table.honbaValue;
+                        changes[winner]! += state.honba * state.table.honbaValue;
+                    }
+                }
             }
+            else {
+                const points = ronPoints(score.base, winner===0)
 
+                // Pay points for the yaku
+                changes[winner]! += points
+                changes[result.from]! -= points
+
+                // Pay honba
+                if (!honbaPaid) {
+                    changes[winner]! += state.honba * state.table.honbaValue
+                    honbaPaid = true;
+                    changes[result.from]! -= state.honba * state.table.honbaValue
+                }
+
+            }
             // Riichi sticks
             if (!riichiSticksPaid) {
                 changes[winner]! += state.riichiSticks * 1000
                 riichiSticksPaid = true;
-            }
+        }
         }
     }
     if (result.type === "tsumo") {
@@ -83,49 +107,35 @@ export function payments(state: RoundState): number[] {
             for (const yakuman of result.score.reading.yaku) {
                 const paoValue = pao(state.melds[result.winner]!, yakuman.name);
 
+                const baseScore = yakuman.han / 13*8000
                 if (paoValue !== null) {
                     blamed = paoValue;
-                    const baseScore = yakuman.han / 13*8000
                     changes[paoValue]! -= ronPoints(baseScore, result.winner===0);
                     changes[result.winner]! += ronPoints(baseScore, result.winner===0);
                 }
                 else {
-                    payTsumo(changes, result.winner, result.score.base)
+                    payTsumo(changes, result.winner, baseScore)
                 }
             }
         }
         else {
-        // Pay points for the yaku
-        for (const i of [0, 1, 2, 3]) {
-            if (i === result.winner) { continue; }
-            else {
-                const points = tsumoPoints(result.score.base, result.winner===0)
-                if (i === 0) {
-                    changes[i]! -= points.dealer;
-                    changes[result.winner]! += points.dealer;
-                }
-                else {
-                    changes[i]! -= points.others;
-                    changes[result.winner]! += points.others;
+            payTsumo(changes, result.winner, result.score.base)
+        }
+        // Pay riichi sticks
+        changes[result.winner]! += state.riichiSticks * 1000;
+        // pay honba
+        if (blamed !== null) {
+            changes[blamed]! -= state.honba * state.table.honbaValue;
+            changes[result.winner]! += state.honba * state.table.honbaValue;
+        }
+        else {
+            changes[result.winner]! += state.honba * state.table.honbaValue;
+            for (const i of [0, 1, 2, 3]) {
+                if (i !== result.winner) {
+                    changes[i]! -= state.honba * state.table.honbaValue * (1/3);
                 }
             }
         }
-    }
-    // Pay riichi sticks
-    changes[result.winner]! += state.riichiSticks * 1000;
-    // pay honba
-    if (blamed !== null) {
-        changes[blamed]! -= state.honba * state.table.honbaValue;
-        changes[result.winner]! += state.honba * state.table.honbaValue;
-    }
-    else {
-        changes[result.winner]! += state.honba * state.table.honbaValue;
-        for (const i of [0, 1, 2, 3]) {
-            if (i !== result.winner) {
-                changes[i]! -= state.honba * state.table.honbaValue * (1/3);
-            }
-        }
-    }
     }
     if (result.type==="abortiveDraw") {
         return [0, 0, 0, 0];
