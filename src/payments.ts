@@ -32,6 +32,30 @@ export function payments(state: RoundState): number[] {
             }
         }
     }
-
+    if (result.type === "tsumo") {
+        // Pay points for the yaku
+        for (const i of [0, 1, 2, 3]) {
+            if (i === result.winner) { continue; }
+            else {
+                const points = tsumoPoints(result.score.base, result.winner===0)
+                if (i === 0) {
+                    changes[i]! -= points.dealer;
+                    changes[result.winner]! += points.dealer;
+                    // Pay honba
+                    changes[i]! -= state.honba * state.table.honbaValue * (1/3);
+                    changes[result.winner]! += state.honba * state.table.honbaValue * (1/3);
+                }
+                else {
+                    changes[i]! -= points.others;
+                    changes[result.winner]! += points.others;
+                    // Pay honba
+                    changes[i]! -= state.honba * state.table.honbaValue * (1/3);
+                    changes[result.winner]! += state.honba * state.table.honbaValue * (1/3);
+                }
+            }
+        }
+        // Pay riichi sticks
+        changes[result.winner]! += state.riichiSticks * 1000;
+    }
     return changes;
 }
