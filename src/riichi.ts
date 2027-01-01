@@ -1,7 +1,7 @@
-import { closedKanOptions, type Meld } from "./calls.js";
+import { closedKanOptions, meldTiles, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
 import type { Tile } from "./tiles.js";
-import { waits } from "./win.js";
+import { tileToIndex, waits } from "./win.js";
 
 export function isOpen(melds: readonly Meld[]): boolean {
     return melds.some((meld) => meld.type !== "closedKan");
@@ -15,7 +15,7 @@ export function riichiOptions(hand: readonly Tile[], melds: readonly Meld[], qua
     const options: Tile[] = [];
     for (const tile of new Set(hand)) {
         const handAfter = removeOneTile(hand, tile);
-        if (waits(handAfter, melds.length, quadChiitoiAllowed).length > 0) {
+        if (isTenpai(handAfter, melds, quadChiitoiAllowed)) {
             options.push(tile);
         }
     }
@@ -31,4 +31,10 @@ export function riichiKanOptions(hand: readonly Tile[], melds: readonly Meld[], 
         const waitsAfter = waits(handAfter, melds.length + 1, quadChiitoiAllowed);
         return option.includes(drawn) && waitsAfter.join() === waitsBefore.join();
     });
+}
+
+export function isTenpai(hand: readonly Tile[], melds: readonly Meld[], quadChiitoiAllowed: boolean = false): boolean {
+    // You are tenpai if at least one of the tiles in waits are not all used up in your hand and melds.
+    const wholeHand = [...hand, ...melds.flatMap((meld) => meldTiles(meld))];
+    return waits(hand, melds.length, quadChiitoiAllowed).some((wait) => wholeHand.filter((t) => tileToIndex(t) === tileToIndex(wait)).length !== 4);
 }

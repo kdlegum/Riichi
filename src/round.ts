@@ -1,11 +1,11 @@
 
-import type { Tile } from "./tiles.js";
+import { type Tile, YAOCHUUHAI } from "./tiles.js";
 import { buildWall } from "./wall.js";
 import { deal } from "./deal.js";
 import { indexToTile, isThirteenOrphans, tileToIndex, waits } from "./win.js";
 import { addedKanOptions, chiOptions, closedKanOptions, forbiddenDiscards, meldTiles, openKanOptions, ponOptions, type Meld } from "./calls.js";
 import { removeOneTile } from "./hand.js";
-import { riichiKanOptions, riichiOptions } from "./riichi.js";
+import { isTenpai, riichiKanOptions, riichiOptions } from "./riichi.js";
 import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
@@ -18,7 +18,7 @@ export type RoundState = {
     liveWall: Tile[];
     deadWall: Tile[];
     turn: number;
-    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan" | "ron";
+    phase: "draw" | "discard" | "over" | "call" | "discardAfterCall" | "drawAfterKan" | "ron" | "declare";
     result: RoundResult | null;
     melds: Meld[][];
     callers: number[];
@@ -34,12 +34,17 @@ export type RoundState = {
     ippatsu: boolean[];
     riichiDiscard: boolean;
     openRiichi: boolean[];
-    table: TableRules;
+    table: TableRules
+    tenpaiDeclared: boolean[];
 }
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
                         | { type: "ron", winners: number[], from: number, tile: Tile, scores: Score[] } 
-                        | { type: "exhaustiveDraw" };
+                        | { type: "exhaustiveDraw", tenpai: boolean[], nagashiMangan: number[] }
+                        | { type: "abortiveDraw", reason: reason };
+
+export type reason = "nineTerminalDraw" | "fourWindDraw" | "fourKanDraw" | "fourRiichiDraw";
+
 
 export type Action = { type: "draw" }
                    | { type: "discard", tile: Tile }
@@ -52,7 +57,10 @@ export type Action = { type: "draw" }
                    | { type: "addedKan", tile: Tile }
                    | { type: "ron"}
                    | { type: "riichi", tile: Tile }
-                   | { type: "openRiichi", tile: Tile };
+                   | { type: "openRiichi", tile: Tile }
+                   | { type: "declareTenpai" }
+                   | { type: "declareNoten"}
+                   | { type: "declareNineTerminals" };
 
 export function doraIndicators(state: RoundState): Tile[] {
     return state.deadWall.slice(4, 4 + state.doraCount);
@@ -63,7 +71,7 @@ export function uraIndicators(state: RoundState): Tile[] {
 }
 
 export function actingSeat(state: RoundState): number {
-    return state.phase === "call" || state.phase === "ron" ? state.callers[0]! : state.turn;
+    return state.phase === "call" || state.phase === "ron" || state.phase === "declare" ? state.callers[0]! : state.turn;
 }
 
 function kanCount(state: RoundState): number {
@@ -99,7 +107,8 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table:
         doubleRiichi: [false, false, false, false],
         ippatsu: [false, false, false, false],
         riichiDiscard: false,
-        table: table
+        table: table,
+        tenpaiDeclared: [false, false, false, false]
     };
 }
 
@@ -166,10 +175,36 @@ function offerKan(afterKan: RoundState, callers: number[]): RoundState {
     return { ...afterKan, phase: "drawAfterKan", callers: [], chankanTile: null, ippatsu: [false, false, false, false] };
 }
 
+function isAbortiveDraw(state: RoundState): reason | null {
+    // 四風連打
+    if (state.table.fourWinds) {
+        if (state.melds.flat().length === 0 && state.discards.every((river) => river.length === 1)) {
+            const first = state.discards[0]![0]!;
+            if (state.discards.every((river) => river[0] === first) && ["N", "S", "E", "W"].includes(first)) {
+                return "fourWindDraw";
+            }
+        }
+    }
+    // 四槓散了
+    if (state.table.fourKans && kanCount(state) >= 4) {
+        if (state.melds.filter((meldList) => meldList.some((meld) => (meld.type !== "pon" && meld.type !== "chi"))).length >= 2) {
+            return "fourKanDraw";
+        }
+    }
+    // スーチャーリーチ
+    if (state.table.fourRiichi && [0, 1, 2, 3].every((seat) => isRiichi(state, seat) || (state.riichiDiscard && state.turn === seat))) {
+        return "fourRiichiDraw";
+    }
+    return null;
+}
+
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
+    if (isAbortiveDraw(state)) {
+        return { ...state, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
+    }
     if (state.liveWall.length === 0) {
-        return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw" } };
+        return { ...state, phase: "declare", callers: [0, 1, 2, 3] };
     }
 
     const tile = lastDiscard(state);
@@ -212,6 +247,20 @@ function nextRonAnswer(state: RoundState): RoundState {
         return offerKan(state, []); // everyone passed, so the kan goes ahead
     }
     return afterNoRon(state);
+}
+
+function nextDeclareAnswer(state: RoundState): RoundState {
+    const declarers = state.callers.slice(1);
+    if (declarers.length > 0) {
+        return { ...state, callers: declarers };
+    }
+    return { ...state, phase: "over", callers: [], result: { type: "exhaustiveDraw", tenpai: state.tenpaiDeclared, nagashiMangan: state.table.nagashiMangan === true ? [0, 1, 2, 3].filter((seat) => isNagashiMangan(state, seat)) : [] } };
+}
+
+function isNagashiMangan(state: RoundState, seat: number): boolean {
+    const allMelds = state.melds.flat();
+    const ownDiscards = state.discards[seat]!;
+    return ownDiscards.every((tile) => YAOCHUUHAI.includes(tile)) && allMelds.every((meld) => meld.type === "closedKan" || meld.from !== seat);
 }
 
 export function applyAction(state: RoundState, action: Action): RoundState {
@@ -428,6 +477,23 @@ export function applyAction(state: RoundState, action: Action): RoundState {
         return { ...afterRiichi };
     }
 
+    if (action.type === "declareNoten" || action.type === "declareTenpai") {
+        
+        const isLegal = legalActions(state).some((a) => a.type === action.type);
+        if (!isLegal) {
+            throw new Error(`Cannot declare ${action.type}`);
+        }
+        return nextDeclareAnswer({ ...state, tenpaiDeclared: state.tenpaiDeclared.with(actingSeat(state), action.type === "declareTenpai") });
+    }
+
+    if (action.type === "declareNineTerminals") {
+        const isLegal = legalActions(state).some((a) => a.type === action.type);
+        if (!isLegal) {
+            throw new Error(`Cannot declare nine terminals`);
+        }
+        return { ...state, phase: "over", result: { type: "abortiveDraw", reason: "nineTerminalDraw" }};
+    }
+
     throw new Error(`Unknown action type: ${(action as any).type}`);
 }
 
@@ -465,6 +531,20 @@ export function legalActions(state: RoundState): Action[] {
                 if (!openRiichiTiles(state).includes(option)) {
                     actions.push({ type: "addedKan", tile: option });
                 }
+            }
+        }
+
+        // if first turn and there are at least 9 terminals, you can call nineTerminalDraw
+
+        if (isFirstTurn(state, state.turn) && state.table.nineTerminals) {
+            const seenTerminals: Tile[] = [];
+            for (const tile of state.hands[state.turn]!) {
+                if (YAOCHUUHAI.includes(tile) && !seenTerminals.includes(tile)) {
+                    seenTerminals.push(tile);
+                }
+            }
+            if (seenTerminals.length >= 9) {
+                actions.push({type: "declareNineTerminals"});
             }
         }
 
@@ -521,6 +601,18 @@ export function legalActions(state: RoundState): Action[] {
     }
     if (state.phase === "ron") {
         return [{ type: "ron" }, { type: "pass"}];
+    }
+    if (state.phase === "declare") {
+        const player = actingSeat(state);
+        if (isRiichi(state, player)) {
+            return [{ type: "declareTenpai" }];
+        }
+        else if (isTenpai(state.hands[player]!, state.melds[player]!, state.table.quadChiitoi)) {
+            return [{ type: "declareTenpai" }, { type: "declareNoten" }];
+        }
+        else {
+            return [{ type: "declareNoten" }];
+        }
     }
 
     return [];
