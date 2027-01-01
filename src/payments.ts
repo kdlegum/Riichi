@@ -88,10 +88,10 @@ export function payments(state: RoundState): number[] {
                 return [0, 0, 0, 0];
             }
             for (const i of [0, 1, 2, 3]) {
-                if (result.tenpai[i]) {
+                if (!result.tenpai[i]) {
                     changes[i]! -= notenBappu;
                 }
-                if (result.tenpai[i]) {
+                else if (result.tenpai[i]) {
                     changes[i]! += tenpaiPoints;
                 }
             }
