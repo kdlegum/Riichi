@@ -57,5 +57,45 @@ export function payments(state: RoundState): number[] {
         // Pay riichi sticks
         changes[result.winner]! += state.riichiSticks * 1000;
     }
+    if (result.type==="abortiveDraw") {
+        return [0, 0, 0, 0];
+    }
+    if (result.type === "exhaustiveDraw") {
+        if (result.nagashiMangan) {
+            for (const seat of result.nagashiMangan) {
+                const points = tsumoPoints(2000, seat===0)
+                
+                for (const i of [0, 1, 2, 3]) {
+                    if (i === seat) { continue; }
+                    else {
+                        if (i === 0) {
+                            changes[i]! -= points.dealer;
+                            changes[seat]! += points.dealer;
+                        }
+                        else {
+                            changes[i]! -= points.others;
+                            changes[seat]! += points.others;
+                        }
+                    }
+                }
+            }
+        }
+        else {
+            const numTenpaiPlayers = result.tenpai.filter((i) => i).length;
+            const notenBappu = 3000 / (4-numTenpaiPlayers);
+            const tenpaiPoints = 3000 / numTenpaiPlayers;
+            if (numTenpaiPlayers === 0 || numTenpaiPlayers === 4) {
+                return [0, 0, 0, 0];
+            }
+            for (const i of [0, 1, 2, 3]) {
+                if (!state.tenpaiDeclared[i]) {
+                    changes[i]! -= notenBappu;
+                }
+                if (state.tenpaiDeclared[i]) {
+                    changes[i]! += tenpaiPoints;
+                }
+            }
+        }
+    }
     return changes;
 }
