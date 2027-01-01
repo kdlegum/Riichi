@@ -61,7 +61,7 @@ export function payments(state: RoundState): number[] {
         return [0, 0, 0, 0];
     }
     if (result.type === "exhaustiveDraw") {
-        if (result.nagashiMangan) {
+        if (result.nagashiMangan.length > 0) {
             for (const seat of result.nagashiMangan) {
                 const points = tsumoPoints(2000, seat===0)
                 
@@ -88,10 +88,10 @@ export function payments(state: RoundState): number[] {
                 return [0, 0, 0, 0];
             }
             for (const i of [0, 1, 2, 3]) {
-                if (!state.tenpaiDeclared[i]) {
+                if (result.tenpai[i]) {
                     changes[i]! -= notenBappu;
                 }
-                if (state.tenpaiDeclared[i]) {
+                if (result.tenpai[i]) {
                     changes[i]! += tenpaiPoints;
                 }
             }
