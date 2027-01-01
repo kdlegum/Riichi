@@ -206,9 +206,9 @@ function isAbortiveDraw(state: RoundState): reason | null {
 
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
-    const newState = { ...state }
+    let newState = { ...state }
     if (state.riichiDiscard) {
-        newState.scores[state.turn]! -= 1000;
+        newState = { ...state, scores: state.scores.with(state.turn, state.scores[state.turn]! - 1000), riichiSticks: state.riichiSticks + 1 }
     }
     if (isAbortiveDraw(state)) {
         return { ...newState, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
