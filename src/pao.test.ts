@@ -86,6 +86,25 @@ describe("with another yakuman in the same hand", () => {
   });
 });
 
+describe("the honba is paid once per round", () => {
+  it("with two yakuman in the same hand", () => {
+    const both = yakuman("daisangen", "tsuuiisou");
+    expect(pay(2, DRAGONS, both, undefined, { honba: 2 })).toEqual([-16000, -8000, 64600, -40600]);
+    expect(pay(2, DRAGONS, both, 0, { honba: 2 })).toEqual([-48000, 0, 64600, -16600]);
+    expect(pay(2, [], yakuman("daisangen", "tsuuiisou"), 0, { honba: 2 })).toEqual([-64600, 0, 64600, 0]);
+  });
+
+  it("with two winners", () => {
+    const normal: Score = { reading: { split: null, yaku: [], yakuman: false }, han: 4, fu: 30, base: 1920 };
+    const doubleRon = (from: number, winners: number[], scores: Score[]) =>
+      pay(2, DRAGONS, normal, undefined, { honba: 1, result: { type: "ron", from, winners, tile: "5p", scores } });
+    // South won first, so East pays South the honba. West's daisangen has no honba.
+    expect(doubleRon(0, [1, 2], [normal, yakuman("daisangen")])).toEqual([-24000, 8000, 32000, -16000]);
+    // West won first, so North pays the honba for West's daisangen. North's own win has no honba.
+    expect(doubleRon(1, [2, 3], [yakuman("daisangen"), normal])).toEqual([0, -23700, 32300, -8600]);
+  });
+});
+
 describe("who is to blame", () => {
   const NORMAL_TSUMO = [-16000, -8000, 32000, -8000];
 
