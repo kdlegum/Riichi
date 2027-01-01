@@ -108,6 +108,12 @@ describe("who is to blame", () => {
     expect(pay(2, [pon("P", 1), pon("F", 0), addedKan], yakuman("daisangen"))).toEqual([0, 0, 32000, -32000]);
   });
 
+  it("can be the dealer", () => {
+    const melds = [pon("P", 1), pon("F", 3), pon("C", 0)];
+    expect(pay(2, melds, yakuman("daisangen"))).toEqual([-32000, 0, 32000, 0]);
+    expect(pay(2, melds, yakuman("daisangen"), 1)).toEqual([-16000, -16000, 32000, 0]);
+  });
+
   it("is nobody for other yakuman", () => {
     const melds = [pon("E", 1), pon("S", 1), pon("W", 3)];
     expect(pay(2, melds, yakuman("shousuushii"))).toEqual(NORMAL_TSUMO);
