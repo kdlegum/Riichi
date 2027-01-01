@@ -65,6 +65,10 @@ if (result?.type === "tsumo") {
     const hand = formatSeat(final.hands[winner]!, final.melds[winner]!);
     console.log(`\n${seats[winner]!.trim()} wins by ron on ${seats[result.from]!.trim()}'s ${result.tile}: ${hand}  ${formatDora(winner, [result.tile])}`);
   }
-} else {
-  console.log("\nThe wall ran out. Nobody won.");
+} else if (result?.type === "abortiveDraw") {
+  console.log(`\nThe round is a draw: ${result.reason}`);
+} else if (result?.type === "exhaustiveDraw") {
+  const names = (all: string[]) => (all.length === 0 ? "nobody" : all.map((name) => name.trim()).join(", "));
+  console.log(`\nThe wall ran out. Tenpai: ${names(seats.filter((_, i) => result.tenpai[i]))}`);
+  if (result.nagashiMangan.length > 0) console.log(`Nagashi mangan: ${names(result.nagashiMangan.map((i) => seats[i]!))}`);
 }
