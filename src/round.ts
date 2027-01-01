@@ -185,7 +185,16 @@ function isAbortiveDraw(state: RoundState): reason | null {
             }
         }
     }
-    // 
+    // 四槓散了
+    if (state.table.fourKans && kanCount(state) >= 4) {
+        if (state.melds.filter((meldList) => meldList.some((meld) => (meld.type !== "pon" && meld.type !== "chi"))).length >= 2) {
+            return "fourKanDraw";
+        }
+    }
+    // スーチャーリーチ
+    if (state.table.fourRiichi && [0, 1, 2, 3].every((seat) => isRiichi(state, seat) || (state.riichiDiscard && state.turn === seat))) {
+        return "fourRiichiDraw";
+    }
     return null;
 }
 
