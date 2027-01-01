@@ -36,6 +36,9 @@ export type RoundState = {
     openRiichi: boolean[];
     table: TableRules
     tenpaiDeclared: boolean[];
+    scores: number[];
+    honba: number;
+    riichiSticks: number;
 }
 
 export type RoundResult = { type: "tsumo", winner: number, score: Score } 
@@ -108,7 +111,10 @@ export function startRound(seed: number, rules: YakuRules=STANDARD_RULES, table:
         ippatsu: [false, false, false, false],
         riichiDiscard: false,
         table: table,
-        tenpaiDeclared: [false, false, false, false]
+        tenpaiDeclared: [false, false, false, false],
+        scores: [table.startingPoints, table.startingPoints, table.startingPoints, table.startingPoints],
+        honba: 0,
+        riichiSticks: 0
     };
 }
 
@@ -200,11 +206,15 @@ function isAbortiveDraw(state: RoundState): reason | null {
 
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
+    let newState = { ...state }
+    if (state.riichiDiscard) {
+        newState = { ...state, scores: state.scores.with(state.turn, state.scores[state.turn]! - 1000), riichiSticks: state.riichiSticks + 1 }
+    }
     if (isAbortiveDraw(state)) {
-        return { ...state, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
+        return { ...newState, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
     }
     if (state.liveWall.length === 0) {
-        return { ...state, phase: "declare", callers: [0, 1, 2, 3] };
+        return { ...newState, phase: "declare", callers: [0, 1, 2, 3] };
     }
 
     const tile = lastDiscard(state);
@@ -223,9 +233,9 @@ function afterNoRon(state: RoundState): RoundState {
     }
 
     if (callers.length > 0) {
-        return { ...state, phase: "call", callers };
+        return { ...newState, phase: "call", callers };
     }
-    return { ...state, turn: next, phase: "draw", callers: [] };
+    return { ...newState, turn: next, phase: "draw", callers: [] };
 }
 
 // callers[0] has just said ron (and is in winners) or pass. Who's next?
@@ -566,7 +576,7 @@ export function legalActions(state: RoundState): Action[] {
         // 4 tiles left means you get at least one more draw
         if (state.phase === "discard" && state.liveWall.length >= 4) {
             for (const tile of riichiOptions(hand, state.melds[state.turn]!, state.table.quadChiitoi)) {
-                if (!forbiddenNow(state).includes(tile)) {
+                if (!forbiddenNow(state).includes(tile) && state.scores[state.turn]! >= 1000) {
                     actions.push({ type: "riichi", tile });
                     if (state.rules.openRiichi.on) {
                         actions.push({ type: "openRiichi", tile });
