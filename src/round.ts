@@ -28,7 +28,7 @@ export type RoundState = {
     doraCount: number; // how many dora indicators are face up
     chankanTile: Tile | null; // the tile of a kan that can be robbed right now
     rules: YakuRules;
-    roundWind: "E" | "S";
+    roundWind: "E" | "S" | "W";
     rinshan: boolean;
     doubleRiichi: boolean[];
     ippatsu: boolean[];

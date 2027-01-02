@@ -1,7 +1,6 @@
 import { startRound, type RoundState } from "./round.js"
 import { STANDARD_RULES, STANDARD_TABLE, YakuRules } from "./rules.js";
 import { TableRules } from "./rules.js";
-import { isTenpai } from "./riichi.js"
 import { payments } from "./payments.js";
 
 export type GameState = {
@@ -59,16 +58,16 @@ export function nextRound(game: GameState): GameState {
     const newSeatScores = game.round.scores.map((score, i) => score + seatChanges[i]!);
 
     for (const [index, score] of newSeatScores.entries()) {
-        playerScores[playerAt(game.dealer, index)]! = score;
+        playerScores[playerAt(game.dealer, index)] = score;
     }
 
     const dealer = isRenchan(game.round) ? game.dealer : (game.dealer+1) % 4;
     const honba = (isRenchan(game.round) || game.round.result!.type === "abortiveDraw" || game.round.result!.type === "exhaustiveDraw")
                     ? game.round.honba + 1 : 0;
     const riichiSticks = (game.round.result!.type === "tsumo" || game.round.result!.type === "ron") ? 0 : game.round.riichiSticks
-    const roundWind = (game.dealer === 3 && dealer === 0) ? WINDS[WINDS.indexOf(game.round.roundWind)+1] : game.round.roundWind
+    const roundWind = (game.dealer === 3 && dealer === 0) ? WINDS[WINDS.indexOf(game.round.roundWind)+1]! : game.round.roundWind
 
-    const newRoundScores = [0, 0, 0, 0].map((val, index) => playerScores[playerAt(dealer, index)])
+    const newRoundScores = [0, 0, 0, 0].map((val, index) => playerScores[playerAt(dealer, index)]!)
 
     const newRound = {
         ...startRound(game.seed+1, game.round.rules, game.round.table),
@@ -80,6 +79,7 @@ export function nextRound(game: GameState): GameState {
 
     return {
         ...game,
+        seed: game.seed + 1,
         dealer: dealer,
         round: newRound,
         scores: playerScores
