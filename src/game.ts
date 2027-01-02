@@ -78,4 +78,11 @@ export function nextRound(game: GameState): GameState {
         scores: newRoundScores
     }
 
+    return {
+        ...game,
+        dealer: dealer,
+        round: newRound,
+        scores: playerScores
+    }
+
 }
