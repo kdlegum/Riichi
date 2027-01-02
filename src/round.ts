@@ -225,7 +225,7 @@ function afterNoRon(state: RoundState): RoundState {
         for (const copierSeat of [1, 2, 3]) {
             for (const copiedSeat of Array.from( { length: copierSeat }, (_, i) => i)) {
                 if (isCopying(state.discards[copiedSeat]!, state.discards[copierSeat]!) && state.discards[copierSeat]!.length>=5) {
-                    const payment = 8000;
+                    const payment = 32000 - manemanPoints(state.discards[copierSeat]!.length);
                     newState = { ...newState, scores: newState.scores.with(copierSeat, newState.scores[copierSeat]! + payment).with(copiedSeat, newState.scores[copiedSeat]! - payment) }
                 }
             }
