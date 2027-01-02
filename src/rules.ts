@@ -99,7 +99,8 @@ export type TableRules = {
     length: "E" | "S",
     targetPoints: number,
     bust: boolean,
-    uma: number[]
+    uma: number[],
+    maneman: boolean
 }
 
 export const STANDARD_TABLE: TableRules = {
@@ -117,7 +118,8 @@ export const STANDARD_TABLE: TableRules = {
     length: "S",
     targetPoints: 30000,
     bust: true,
-    uma: [15, 5, -5, -15]
+    uma: [15, 5, -5, -15],
+    maneman: false
 }
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {

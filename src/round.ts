@@ -10,6 +10,7 @@ import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
 import { countDora } from "./dora.js";
+import { isCopying, manemanPoints } from "./maneman.js";
 
 
 export type RoundState = {
@@ -204,11 +205,52 @@ function isAbortiveDraw(state: RoundState): reason | null {
     return null;
 }
 
+// The copied player gives these points to the copier.
+function payCopier(state: RoundState, copierSeat: number, copiedSeat: number, payment: number): RoundState {
+    return {
+        ...state,
+        scores: state.scores
+            .with(copierSeat, state.scores[copierSeat]! + payment)
+            .with(copiedSeat, state.scores[copiedSeat]! - payment)
+    };
+}
+
+// 真似満: everybody who copies somebody else's discards gets paid by them.
+function payManeman(state: RoundState): RoundState {
+    let newState = state;
+
+    // The player who just threw may have made their streak longer.
+    const turns = state.discards[state.turn]!.length;
+    for (let copiedSeat = 0; copiedSeat < state.turn; copiedSeat++) {
+        if (isCopying(state.discards[copiedSeat]!, state.discards[state.turn]!)) {
+            const payment = manemanPoints(turns) - manemanPoints(turns - 1);
+            newState = payCopier(newState, state.turn, copiedSeat, payment);
+        }
+    }
+
+    // If the wall has run out, everybody who is still copying gets a yakuman.
+    if (state.liveWall.length === 0) {
+        for (const copierSeat of [1, 2, 3]) {
+            const turns = state.discards[copierSeat]!.length;
+            for (let copiedSeat = 0; copiedSeat < copierSeat; copiedSeat++) {
+                if (isCopying(state.discards[copiedSeat]!, state.discards[copierSeat]!) && turns >= 5) {
+                    const payment = 32000 - manemanPoints(turns);
+                    newState = payCopier(newState, copierSeat, copiedSeat, payment);
+                }
+            }
+        }
+    }
+    return newState;
+}
+
 // Nobody won on the last discard, so what happens next?
 function afterNoRon(state: RoundState): RoundState {
     let newState = { ...state }
     if (state.riichiDiscard) {
         newState = { ...state, scores: state.scores.with(state.turn, state.scores[state.turn]! - 1000), riichiSticks: state.riichiSticks + 1 }
+    }
+    if (state.table.maneman && state.melds.flat().every(meld => meld.type === "closedKan")) {
+        newState = payManeman(newState);
     }
     if (isAbortiveDraw(state)) {
         return { ...newState, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
