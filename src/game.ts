@@ -133,5 +133,5 @@ export function finalResults(game: GameState): { player: number, points: number,
     return playersInOrder(game.scores).map((player, index) => ({
         player: player,
         points: game.scores[player]!,
-        total: game.scores[player]! + game.round.table.uma[index]!
+        total: Math.round((game.scores[player]! - game.round.table.startingPoints) / 100) / 10 + game.round.table.uma[index]!
     }))}
