@@ -128,3 +128,10 @@ export function nextRound(game: GameState): GameState {
     }
 
 }
+
+export function finalResults(game: GameState): { player: number, points: number, total: number }[] {
+    return playersInOrder(game.scores).map((player, index) => ({
+        player: player,
+        points: game.scores[player]!,
+        total: game.scores[player]! + game.round.table.uma[index]!
+    }))}
