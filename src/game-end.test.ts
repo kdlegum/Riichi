@@ -1,7 +1,7 @@
 // Spec for the end of the game, also in src/game.ts. Your job: make these pass.
 //
 // New in TableRules, with the standard values:
-//   length: "east" | "south"    "south"             東風戦 or 半荘戦
+//   length: "E" | "S"            "S"                 東風戦 or 半荘戦
 //   targetPoints: number        30000               the points that somebody needs to finish
 //   bust: boolean               true                does the game end if somebody is below 0?
 //   uma: number[]               [15, 5, -5, -15]    for the 1st, 2nd, 3rd and 4th place
@@ -88,8 +88,8 @@ describe("part 3: after the last round", () => {
   });
 
   it("is after East 4 in a short game", () => {
-    expect(after("E", 3, PLAYER_0_LEADS, NEW_DEALER, { length: "east" }).over).toBe(true);
-    expect(after("E", 2, PLAYER_0_LEADS, NEW_DEALER, { length: "east" }).over).toBe(false);
+    expect(after("E", 3, PLAYER_0_LEADS, NEW_DEALER, { length: "E" }).over).toBe(true);
+    expect(after("E", 2, PLAYER_0_LEADS, NEW_DEALER, { length: "E" }).over).toBe(false);
   });
 
   it("can need other points", () => {
@@ -103,25 +103,25 @@ describe("part 3: one more wind", () => {
     const game = after("S", 3, LOW, NEW_DEALER);
     expect(game).toMatchObject({ over: false, dealer: 0 });
     expect(game.round.roundWind).toBe("W");
-    expect(after("E", 3, LOW, NEW_DEALER, { length: "east" }).round.roundWind).toBe("S");
+    expect(after("E", 3, LOW, NEW_DEALER, { length: "E" }).round.roundWind).toBe("S");
   });
 
   it("ends as soon as somebody has 30000", () => {
     expect(after("W", 0, LOW, NEW_DEALER).over).toBe(false);
     expect(after("W", 0, PLAYER_3_LEADS, NEW_DEALER).over).toBe(true);
-    expect(after("S", 1, PLAYER_3_LEADS, NEW_DEALER, { length: "east" }).over).toBe(true);
+    expect(after("S", 1, PLAYER_3_LEADS, NEW_DEALER, { length: "E" }).over).toBe(true);
   });
 
   it("is always the last one", () => {
     expect(after("W", 3, LOW, NEW_DEALER).over).toBe(true);
-    expect(after("S", 3, LOW, NEW_DEALER, { length: "east" }).over).toBe(true);
+    expect(after("S", 3, LOW, NEW_DEALER, { length: "E" }).over).toBe(true);
   });
 });
 
 describe("part 3: the last dealer", () => {
   it("ends the game if they stay and are first with 30000", () => {
     expect(after("S", 3, PLAYER_3_LEADS, DEALER_STAYS).over).toBe(true);
-    expect(after("E", 3, PLAYER_3_LEADS, DEALER_STAYS, { length: "east" }).over).toBe(true);
+    expect(after("E", 3, PLAYER_3_LEADS, DEALER_STAYS, { length: "E" }).over).toBe(true);
   });
 
   it("plays on if they aren't first", () => {
