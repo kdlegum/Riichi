@@ -13,9 +13,9 @@ export function randomBot(rng: Rng): Bot {
     };
 };
 
-export function playRound(seed: number, bot: Bot) {
+export function playRound(seed: number, bot: Bot, start: RoundState=startRound(seed)) {
     const actionLog: Action[] = [];
-    let roundState = startRound(seed);
+    let roundState = start;
     while (roundState.phase !== "over") {
         const availableActions = legalActions(roundState);
         const action = bot(availableActions);
@@ -36,7 +36,7 @@ export function replay(seed: number, log: Action[]): RoundState {
 export function playGame(seed: number, bot: Bot): GameState {
     let game = startGame(seed);
     while (!game.over) {
-        game.round = playRound(seed, bot).state;
+        game.round = playRound(seed, bot, game.round).state;
         game = nextRound(game)
     }
     return game
