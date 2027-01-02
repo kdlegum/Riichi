@@ -74,7 +74,7 @@ function isGameOver(round: RoundState, dealer: number, newScores: number[]): boo
     }
 
     if (isRenchan(round)) {
-        return lastRoundOrLater! && playersInOrder(newScores)[0]! === playerAt(dealer, 0) && newScores[0]! >= round.table.targetPoints
+        return lastRoundOrLater! && playersInOrder(newScores)[0]! === dealer && newScores[dealer]! >= round.table.targetPoints
     }
     else {
         return lastRoundOrLater! && newScores.some(score => score >= round.table.targetPoints) ||
@@ -98,11 +98,12 @@ export function nextRound(game: GameState): GameState {
     const honba = (isRenchan(game.round) || game.round.result!.type === "abortiveDraw" || game.round.result!.type === "exhaustiveDraw")
                     ? game.round.honba + 1 : 0;
     const riichiSticks = (game.round.result!.type === "tsumo" || game.round.result!.type === "ron") ? 0 : game.round.riichiSticks
+    const firstPlayer = playersInOrder(playerScores)[0]!
 
     if (isGameOver(game.round, game.dealer, playerScores)) {
         return { ...game,
             over: true,
-            scores: playerScores.with(playersInOrder(playerScores)[0]!, playersInOrder(playerScores)[0]! + game.round.riichiSticks*1000)
+            scores: playerScores.with(firstPlayer, playerScores[firstPlayer]! + riichiSticks*1000)
         }
     }
 
