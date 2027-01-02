@@ -1,6 +1,8 @@
 import { type Tile } from "./tiles.js"
 import { tileToIndex } from "./win.js"
-export function manemanPoints(turns: number) {
+
+// What copying somebody for this many turns is worth in total.
+export function manemanPoints(turns: number): number {
     if (turns < 5) {
         return 0
     }
@@ -18,6 +20,7 @@ export function manemanPoints(turns: number) {
     }
 }
 
+// Has `copier` thrown the same tiles as `copied`, from the first turn on?
 export function isCopying(copied: readonly Tile[], copier: readonly Tile[]): boolean {
     if (copied.length < copier.length) {
         return false;
