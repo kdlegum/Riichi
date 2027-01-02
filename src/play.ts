@@ -1,6 +1,7 @@
 import type { Action, RoundState } from "./round.js";
 import type { Rng } from "./rng.js"
 import { applyAction, legalActions, startRound } from "./round.js"
+import { GameState, nextRound, startGame } from "./game.js";
 
 
 export type Bot = (actions: readonly Action[]) => Action;
@@ -31,3 +32,12 @@ export function replay(seed: number, log: Action[]): RoundState {
     }
     return roundState;
 };
+
+export function playGame(seed: number, bot: Bot): GameState {
+    let game = startGame(seed);
+    while (!game.over) {
+        game.round = playRound(seed, bot).state;
+        game = nextRound(game)
+    }
+    return game
+}
