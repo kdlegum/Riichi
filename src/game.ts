@@ -2,6 +2,7 @@ import { startRound, type RoundState } from "./round.js"
 import { STANDARD_RULES, STANDARD_TABLE, YakuRules } from "./rules.js";
 import { TableRules } from "./rules.js";
 import { payments } from "./payments.js";
+import { Score } from "./points.js";
 
 export type GameState = {
     seed: number;
@@ -49,6 +50,38 @@ export function isRenchan(round: RoundState): boolean {
 }
 
 const WINDS = ["E", "S", "W"] as const;
+
+function playersInOrder(scores: number[]): number[] {
+    return [0, 1, 2, 3].sort((a, b) => scores[b]! - scores[a]!)
+}
+
+function isGameOver(round: RoundState, dealer: number, newScores: number[]): boolean {
+    if (round.result!.type === "abortiveDraw") {
+        return false;
+    }
+    if (round.table.bust) {
+        if (newScores.some(score => score < 0)) {
+            return true;
+        }
+    }
+    
+    let lastRoundOrLater: boolean;
+    if (round.table.length === "S") {
+        lastRoundOrLater = (round.roundWind === "W" || round.roundWind === "S" && dealer === 3)
+    }
+    else if (round.table.length === "E") {
+        lastRoundOrLater = (round.roundWind === "S" || round.roundWind === "E" && dealer === 3)
+    }
+
+    if (isRenchan(round)) {
+        return lastRoundOrLater! && playersInOrder(newScores)[0]! === 0 && newScores[0]! >= round.table.targetPoints
+    }
+    else {
+        return lastRoundOrLater! && newScores.some(score => score >= round.table.targetPoints) ||
+        (round.table.length === "E" && round.roundWind === "S" && dealer === 3) ||
+        (round.table.length === "S" && round.roundWind === "W" && dealer === 3)
+    }
+}
 
 export function nextRound(game: GameState): GameState {
     // NOT SEAT SCORES

@@ -95,7 +95,10 @@ export type TableRules = {
     fourRiichi: boolean,
     fourKans: boolean,
     startingPoints: number,
-    honbaValue: number
+    honbaValue: number,
+    length: "E" | "S",
+    targetPoints: number,
+    bust: boolean
 }
 
 export const STANDARD_TABLE: TableRules = {
@@ -109,7 +112,10 @@ export const STANDARD_TABLE: TableRules = {
     fourRiichi: true,
     fourKans: true,
     startingPoints: 25000,
-    honbaValue: 300
+    honbaValue: 300,
+    length: "S",
+    targetPoints: 30000,
+    bust: true
 }
 
 function hanOf(name: YakuName, rules: YakuRules, open: boolean): number {
@@ -124,7 +130,7 @@ export function applyRules(yaku: Yaku[], rules: YakuRules, open: boolean): Yaku[
     
     for (const y of yaku) {
         const han = hanOf(y.name, rules, open);
-        if (han > 0) {
+        if (han > 0) { 
             ansYaku.push({ ...y, han });
         }
         else {
