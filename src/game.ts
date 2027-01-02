@@ -2,7 +2,6 @@ import { startRound, type RoundState } from "./round.js"
 import { STANDARD_RULES, STANDARD_TABLE, YakuRules } from "./rules.js";
 import { TableRules } from "./rules.js";
 import { payments } from "./payments.js";
-import { Score } from "./points.js";
 
 export type GameState = {
     seed: number;
