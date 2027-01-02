@@ -10,6 +10,7 @@ import type { Win, Yaku } from "./yaku.js";
 import { STANDARD_RULES, type YakuRules, STANDARD_TABLE, type TableRules } from "./rules.js";
 import { bestScore, type Score } from "./points.js";
 import { countDora } from "./dora.js";
+import { isCopying, manemanPoints } from "./maneman.js";
 
 
 export type RoundState = {
@@ -209,6 +210,14 @@ function afterNoRon(state: RoundState): RoundState {
     let newState = { ...state }
     if (state.riichiDiscard) {
         newState = { ...state, scores: state.scores.with(state.turn, state.scores[state.turn]! - 1000), riichiSticks: state.riichiSticks + 1 }
+    }
+    if (state.table.maneman && state.melds.flat().every(meld => meld.type === "closedKan")) {
+        for (const seat of Array.from( { length: state.turn }, (_, i) => i)) {
+            if (isCopying(state.discards[seat]!, state.discards[state.turn]!)) {
+                const payment = manemanPoints(state.discards[state.turn]!.length) - manemanPoints(state.discards[state.turn]!.length-1)
+                newState = { ...newState, scores: newState.scores.with(state.turn, newState.scores[state.turn]! + payment).with(seat, newState.scores[seat]! - payment) }
+            }
+        }
     }
     if (isAbortiveDraw(state)) {
         return { ...newState, phase: "over", callers: [], result: { type: "abortiveDraw", reason: isAbortiveDraw(state)! } };
