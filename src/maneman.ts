@@ -18,16 +18,9 @@ export function manemanPoints(turns: number) {
     }
 }
 
-export function isCopying(copied: Tile[], copier: Tile[]): boolean {
-    let count = 0;
+export function isCopying(copied: readonly Tile[], copier: readonly Tile[]): boolean {
     if (copied.length < copier.length) {
         return false;
     }
-    while (tileToIndex(copied[count]!) === tileToIndex(copier[count]!)) {
-        count++;
-        if (count === copier.length) {
-            return true;
-        }
-    }
-    return false;
+    return copier.every((tile, i) => tileToIndex(tile) === tileToIndex(copied[i]!));
 }
