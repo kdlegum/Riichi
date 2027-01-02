@@ -211,11 +211,23 @@ function afterNoRon(state: RoundState): RoundState {
     if (state.riichiDiscard) {
         newState = { ...state, scores: state.scores.with(state.turn, state.scores[state.turn]! - 1000), riichiSticks: state.riichiSticks + 1 }
     }
+    // Pay maneman
     if (state.table.maneman && state.melds.flat().every(meld => meld.type === "closedKan")) {
         for (const seat of Array.from( { length: state.turn }, (_, i) => i)) {
             if (isCopying(state.discards[seat]!, state.discards[state.turn]!)) {
                 const payment = manemanPoints(state.discards[state.turn]!.length) - manemanPoints(state.discards[state.turn]!.length-1)
                 newState = { ...newState, scores: newState.scores.with(state.turn, newState.scores[state.turn]! + payment).with(seat, newState.scores[seat]! - payment) }
+            }
+        }
+    }
+    // Check if there is a maneman yakuman
+    if (state.table.maneman && state.melds.flat().every(meld => meld.type === "closedKan") && state.liveWall.length === 0) {
+        for (const copierSeat of [1, 2, 3]) {
+            for (const copiedSeat of Array.from( { length: copierSeat }, (_, i) => i)) {
+                if (isCopying(state.discards[copiedSeat]!, state.discards[copierSeat]!) && state.discards[copierSeat]!.length>=5) {
+                    const payment = 8000;
+                    newState = { ...newState, scores: newState.scores.with(copierSeat, newState.scores[copierSeat]! + payment).with(copiedSeat, newState.scores[copiedSeat]! - payment) }
+                }
             }
         }
     }
