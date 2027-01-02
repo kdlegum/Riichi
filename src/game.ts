@@ -1,6 +1,8 @@
 import { startRound, type RoundState } from "./round.js"
 import { STANDARD_RULES, STANDARD_TABLE, YakuRules } from "./rules.js";
 import { TableRules } from "./rules.js";
+import { isTenpai } from "./riichi.js"
+import { payments } from "./payments.js";
 
 export type GameState = {
     seed: number;
@@ -22,4 +24,58 @@ export function startGame(seed: number, rules: YakuRules=STANDARD_RULES, table: 
         round: startRound(seed, rules, table),
         over: false
     }
+}
+
+export function isRenchan(round: RoundState): boolean {
+    if (round.result === null) {
+        throw new Error("Round result is null")
+    }
+    else if (round.result.type === "tsumo") {
+        return round.result.winner === 0
+    }
+    else if (round.result.type === "ron") {
+        return round.result.winners.includes(0)
+    }
+    else if (round.result.type === "exhaustiveDraw") {
+        if (round.result.tenpai[0]!) {
+            return true
+        }
+        else { return false }
+    }
+    else if (round.result.type === "abortiveDraw") {
+        return true
+    }
+
+    throw new Error("Unhandled round result type")
+}
+
+const WINDS = ["E", "S", "W"] as const;
+
+export function nextRound(game: GameState): GameState {
+    // NOT SEAT SCORES
+    let playerScores = [0, 0, 0, 0];
+
+    const seatChanges = payments(game.round);
+    const newSeatScores = game.round.scores.map((score, i) => score + seatChanges[i]!);
+
+    for (const [index, score] of newSeatScores.entries()) {
+        playerScores[playerAt(game.dealer, index)]! = score;
+    }
+
+    const dealer = isRenchan(game.round) ? game.dealer : (game.dealer+1) % 4;
+    const honba = (isRenchan(game.round) || game.round.result!.type === "abortiveDraw" || game.round.result!.type === "exhaustiveDraw")
+                    ? game.round.honba + 1 : 0;
+    const riichiSticks = (game.round.result!.type === "tsumo" || game.round.result!.type === "ron") ? 0 : game.round.riichiSticks
+    const roundWind = (game.dealer === 3 && dealer === 0) ? WINDS[WINDS.indexOf(game.round.roundWind)+1] : game.round.roundWind
+
+    const newRoundScores = [0, 0, 0, 0].map((val, index) => playerScores[playerAt(dealer, index)])
+
+    const newRound = {
+        ...startRound(game.seed+1, game.round.rules, game.round.table),
+        honba: honba,
+        riichiSticks: riichiSticks,
+        roundWind: roundWind,
+        scores: newRoundScores
+    }
+
 }
